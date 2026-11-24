@@ -12,11 +12,27 @@ export const articleStatusSchema = z.enum([
   "unpublished"
 ]);
 export const articleVisibilitySchema = z.enum(["public", "members_only"]);
+export const membershipTierKindSchema = z.enum(["free", "paid"]);
+export const readerMembershipKindSchema = z.enum([
+  "free",
+  "complimentary",
+  "paid"
+]);
+export const readerMembershipStatusSchema = z.enum([
+  "active",
+  "canceled",
+  "expired"
+]);
 
 export type OrganizationRole = z.infer<typeof organizationRoleSchema>;
 export type PublicationRole = z.infer<typeof publicationRoleSchema>;
 export type ArticleStatus = z.infer<typeof articleStatusSchema>;
 export type ArticleVisibility = z.infer<typeof articleVisibilitySchema>;
+export type MembershipTierKind = z.infer<typeof membershipTierKindSchema>;
+export type ReaderMembershipKind = z.infer<typeof readerMembershipKindSchema>;
+export type ReaderMembershipStatus = z.infer<
+  typeof readerMembershipStatusSchema
+>;
 
 export const sessionPayloadSchema = z.object({
   user: z.object({
@@ -207,6 +223,112 @@ export const publicArticleDetailSchema = z.object({
 });
 
 export type PublicArticleDetail = z.infer<typeof publicArticleDetailSchema>;
+
+export const membershipTierSchema = z.object({
+  id: z.string().uuid(),
+  publicationId: z.string().uuid(),
+  slug: z.string(),
+  name: z.string(),
+  description: z.string().nullable(),
+  kind: membershipTierKindSchema,
+  grantsPremiumAccess: z.boolean(),
+  isActive: z.boolean(),
+  sortOrder: z.number().int(),
+  createdAt: z.string(),
+  updatedAt: z.string()
+});
+
+export type MembershipTier = z.infer<typeof membershipTierSchema>;
+
+export const publicationMemberRosterItemSchema = z.object({
+  id: z.string().uuid(),
+  publicationId: z.string().uuid(),
+  userId: z.string().uuid(),
+  email: z.string().email(),
+  displayName: z.string().nullable(),
+  tierId: z.string().uuid().nullable(),
+  tierName: z.string().nullable(),
+  tierSlug: z.string().nullable(),
+  kind: readerMembershipKindSchema,
+  status: readerMembershipStatusSchema,
+  effectiveStatus: readerMembershipStatusSchema,
+  startedAt: z.string(),
+  currentPeriodEndsAt: z.string().nullable(),
+  canceledAt: z.string().nullable(),
+  notes: z.string().nullable(),
+  hasPremiumEntitlement: z.boolean(),
+  entitlementExpiresAt: z.string().nullable(),
+  createdAt: z.string()
+});
+
+export type PublicationMemberRosterItem = z.infer<
+  typeof publicationMemberRosterItemSchema
+>;
+
+export const contentEntitlementSchema = z.object({
+  id: z.string().uuid(),
+  publicationId: z.string().uuid(),
+  userId: z.string().uuid(),
+  email: z.string().email(),
+  membershipId: z.string().uuid().nullable(),
+  scope: z.literal("premium_articles"),
+  source: z.enum([
+    "complimentary_grant",
+    "free_membership",
+    "verified_billing"
+  ]),
+  startsAt: z.string(),
+  expiresAt: z.string().nullable(),
+  revokedAt: z.string().nullable(),
+  reason: z.string().nullable(),
+  createdAt: z.string()
+});
+
+export type ContentEntitlement = z.infer<typeof contentEntitlementSchema>;
+
+export const readerMembershipStatusViewSchema = z.object({
+  publicationId: z.string().uuid(),
+  membership: z
+    .object({
+      id: z.string().uuid(),
+      tierId: z.string().uuid().nullable(),
+      tierName: z.string().nullable(),
+      kind: readerMembershipKindSchema,
+      status: readerMembershipStatusSchema,
+      effectiveStatus: readerMembershipStatusSchema,
+      startedAt: z.string(),
+      currentPeriodEndsAt: z.string().nullable(),
+      canceledAt: z.string().nullable()
+    })
+    .nullable(),
+  hasPremiumEntitlement: z.boolean(),
+  activeEntitlementExpiresAt: z.string().nullable()
+});
+
+export type ReaderMembershipStatusView = z.infer<
+  typeof readerMembershipStatusViewSchema
+>;
+
+export const readerMembershipListItemSchema = z.object({
+  id: z.string().uuid(),
+  publicationId: z.string().uuid(),
+  publicationSlug: z.string(),
+  publicationName: z.string(),
+  tierId: z.string().uuid().nullable(),
+  tierName: z.string().nullable(),
+  kind: readerMembershipKindSchema,
+  status: readerMembershipStatusSchema,
+  effectiveStatus: readerMembershipStatusSchema,
+  startedAt: z.string(),
+  currentPeriodEndsAt: z.string().nullable(),
+  canceledAt: z.string().nullable(),
+  hasPremiumEntitlement: z.boolean(),
+  activeEntitlementExpiresAt: z.string().nullable()
+});
+
+export type ReaderMembershipListItem = z.infer<
+  typeof readerMembershipListItemSchema
+>;
 
 export class ApiClientError extends Error {
   public readonly status: number;
@@ -679,5 +801,245 @@ export async function fetchPublicArticleApi(
     `/api/v1/public/publications/${encodeURIComponent(publicationSlug)}/articles/${encodeURIComponent(articleSlug)}`,
     publicArticleDetailSchema,
     { fallbackError: "Article not found." }
+  );
+}
+
+export async function listPublicationTiersApi(
+  publicationId: string
+): Promise<MembershipTier[]> {
+  const data = await requestJson(
+    `/api/v1/publications/${encodeURIComponent(publicationId)}/tiers`,
+    z.object({ tiers: z.array(membershipTierSchema) }),
+    { fallbackError: "Failed to load membership tiers." }
+  );
+  return data.tiers;
+}
+
+export async function createMembershipTierApi(
+  csrfToken: string,
+  publicationId: string,
+  input: {
+    name: string;
+    slug: string;
+    description?: string | null;
+    kind: MembershipTierKind;
+    grantsPremiumAccess: boolean;
+    isActive?: boolean;
+    sortOrder?: number;
+  }
+): Promise<MembershipTier> {
+  const data = await requestJson(
+    `/api/v1/publications/${encodeURIComponent(publicationId)}/tiers`,
+    z.object({ tier: membershipTierSchema }),
+    {
+      method: "POST",
+      csrfToken,
+      body: input,
+      fallbackError: "Failed to create membership tier."
+    }
+  );
+  return data.tier;
+}
+
+export async function updateMembershipTierApi(
+  csrfToken: string,
+  publicationId: string,
+  tierId: string,
+  input: {
+    name?: string;
+    slug?: string;
+    description?: string | null;
+    kind?: MembershipTierKind;
+    grantsPremiumAccess?: boolean;
+    isActive?: boolean;
+    sortOrder?: number;
+  }
+): Promise<MembershipTier> {
+  const data = await requestJson(
+    `/api/v1/publications/${encodeURIComponent(publicationId)}/tiers/${encodeURIComponent(tierId)}`,
+    z.object({ tier: membershipTierSchema }),
+    {
+      method: "PATCH",
+      csrfToken,
+      body: input,
+      fallbackError: "Failed to update membership tier."
+    }
+  );
+  return data.tier;
+}
+
+export async function deleteMembershipTierApi(
+  csrfToken: string,
+  publicationId: string,
+  tierId: string
+): Promise<void> {
+  await requestJson(
+    `/api/v1/publications/${encodeURIComponent(publicationId)}/tiers/${encodeURIComponent(tierId)}`,
+    z.object({ ok: z.boolean() }),
+    {
+      method: "DELETE",
+      csrfToken,
+      fallbackError: "Failed to delete membership tier."
+    }
+  );
+}
+
+export async function listPublicationMembershipsApi(
+  publicationId: string,
+  filters?: {
+    status?: ReaderMembershipStatus;
+    kind?: ReaderMembershipKind;
+  }
+): Promise<PublicationMemberRosterItem[]> {
+  const search = new URLSearchParams();
+  if (filters?.status) search.set("status", filters.status);
+  if (filters?.kind) search.set("kind", filters.kind);
+  const query = search.toString() ? `?${search.toString()}` : "";
+
+  const data = await requestJson(
+    `/api/v1/publications/${encodeURIComponent(publicationId)}/memberships${query}`,
+    z.object({ memberships: z.array(publicationMemberRosterItemSchema) }),
+    { fallbackError: "Failed to load publication members." }
+  );
+  return data.memberships;
+}
+
+export async function grantComplimentaryMembershipApi(
+  csrfToken: string,
+  publicationId: string,
+  input: {
+    email: string;
+    tierId?: string | null;
+    expiresAt?: string | null;
+    notes?: string | null;
+  }
+): Promise<PublicationMemberRosterItem> {
+  const data = await requestJson(
+    `/api/v1/publications/${encodeURIComponent(publicationId)}/memberships/complimentary`,
+    z.object({ membership: publicationMemberRosterItemSchema }),
+    {
+      method: "POST",
+      csrfToken,
+      body: input,
+      fallbackError: "Failed to grant complimentary membership."
+    }
+  );
+  return data.membership;
+}
+
+export async function revokePublicationMembershipApi(
+  csrfToken: string,
+  publicationId: string,
+  membershipId: string
+): Promise<void> {
+  await requestJson(
+    `/api/v1/publications/${encodeURIComponent(publicationId)}/memberships/${encodeURIComponent(membershipId)}/revoke`,
+    z.object({ ok: z.boolean() }),
+    {
+      method: "POST",
+      csrfToken,
+      fallbackError: "Failed to revoke membership."
+    }
+  );
+}
+
+export async function grantPublicationEntitlementApi(
+  csrfToken: string,
+  publicationId: string,
+  input: {
+    email: string;
+    startsAt?: string | null;
+    expiresAt?: string | null;
+    reason?: string | null;
+  }
+): Promise<ContentEntitlement> {
+  const data = await requestJson(
+    `/api/v1/publications/${encodeURIComponent(publicationId)}/entitlements`,
+    z.object({ entitlement: contentEntitlementSchema }),
+    {
+      method: "POST",
+      csrfToken,
+      body: input,
+      fallbackError: "Failed to grant content entitlement."
+    }
+  );
+  return data.entitlement;
+}
+
+export async function revokePublicationEntitlementApi(
+  csrfToken: string,
+  publicationId: string,
+  entitlementId: string
+): Promise<void> {
+  await requestJson(
+    `/api/v1/publications/${encodeURIComponent(publicationId)}/entitlements/${encodeURIComponent(entitlementId)}`,
+    z.object({ ok: z.boolean() }),
+    {
+      method: "DELETE",
+      csrfToken,
+      fallbackError: "Failed to revoke content entitlement."
+    }
+  );
+}
+
+export async function listReaderMembershipsApi(): Promise<
+  ReaderMembershipListItem[]
+> {
+  const data = await requestJson(
+    "/api/v1/reader/memberships",
+    z.object({ memberships: z.array(readerMembershipListItemSchema) }),
+    { fallbackError: "Failed to load your reader memberships." }
+  );
+  return data.memberships;
+}
+
+export async function fetchPublicPublicationTiersApi(
+  publicationSlug: string
+): Promise<MembershipTier[]> {
+  const data = await requestJson(
+    `/api/v1/public/publications/${encodeURIComponent(publicationSlug)}/tiers`,
+    z.object({ tiers: z.array(membershipTierSchema) }),
+    { fallbackError: "Failed to load publication tiers." }
+  );
+  return data.tiers;
+}
+
+export async function fetchPublicPublicationMembershipApi(
+  publicationSlug: string
+): Promise<ReaderMembershipStatusView> {
+  return requestJson(
+    `/api/v1/public/publications/${encodeURIComponent(publicationSlug)}/membership`,
+    readerMembershipStatusViewSchema,
+    { fallbackError: "Failed to load membership status." }
+  );
+}
+
+export async function joinPublicPublicationFreeApi(
+  csrfToken: string,
+  publicationSlug: string
+): Promise<ReaderMembershipStatusView> {
+  return requestJson(
+    `/api/v1/public/publications/${encodeURIComponent(publicationSlug)}/membership/join`,
+    readerMembershipStatusViewSchema,
+    {
+      method: "POST",
+      csrfToken,
+      fallbackError: "Failed to join publication."
+    }
+  );
+}
+
+export async function cancelPublicPublicationMembershipApi(
+  csrfToken: string,
+  publicationSlug: string
+): Promise<ReaderMembershipStatusView> {
+  return requestJson(
+    `/api/v1/public/publications/${encodeURIComponent(publicationSlug)}/membership/cancel`,
+    readerMembershipStatusViewSchema,
+    {
+      method: "POST",
+      csrfToken,
+      fallbackError: "Failed to cancel membership."
+    }
   );
 }

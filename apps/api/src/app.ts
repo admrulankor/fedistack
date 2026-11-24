@@ -12,6 +12,16 @@ import {
   type ValidatedSessionContext
 } from "@fedistack/auth";
 import {
+  createMembershipTierInputSchema,
+  grantComplimentaryMembershipInputSchema,
+  grantEntitlementInputSchema,
+  MembershipError,
+  type MembershipService,
+  type ReaderMembershipKind,
+  type ReaderMembershipStatus,
+  updateMembershipTierInputSchema
+} from "@fedistack/membership";
+import {
   type ArticleStatus,
   createArticleInputSchema,
   createOrganizationInputSchema,
@@ -42,10 +52,18 @@ const articleStatusQuerySchema = z.enum([
   "unpublished"
 ]);
 
+const membershipStatusQuerySchema = z.enum(["active", "canceled", "expired"]);
+const membershipKindQuerySchema = z.enum([
+  "free",
+  "complimentary",
+  "paid"
+]);
+
 export interface ApiAppDependencies {
   authService: AuthService;
   rateLimiter: SlidingWindowRateLimiter;
   publishingService?: PublishingService;
+  membershipService?: MembershipService;
   cookieName?: string;
   cookieDomain?: string;
   cookieSecure?: boolean;
@@ -96,6 +114,18 @@ export function createApiApp(deps: ApiAppDependencies): Hono {
     }
 
     if (err instanceof PublishingError) {
+      return c.json(
+        {
+          error: {
+            code: err.code,
+            message: err.message
+          }
+        },
+        err.statusCode
+      );
+    }
+
+    if (err instanceof MembershipError) {
       return c.json(
         {
           error: {
@@ -688,6 +718,237 @@ export function createApiApp(deps: ApiAppDependencies): Hono {
           viewerUserId
         );
         return c.json(detail);
+      }
+    );
+  }
+
+  if (deps.membershipService) {
+    const membership = deps.membershipService;
+
+    app.get("/api/v1/publications/:publicationId/tiers", async (c) => {
+      const sessionCtx = await authenticateRequest(c, false);
+      const tiers = await membership.listPublicationTiers(
+        sessionCtx.user,
+        c.req.param("publicationId")
+      );
+      return c.json({ tiers });
+    });
+
+    app.post("/api/v1/publications/:publicationId/tiers", async (c) => {
+      const ipAddress = getClientIp(c.req.raw.headers);
+      const sessionCtx = await authenticateRequest(c, true);
+      const body = await parseValidatedJson(c, createMembershipTierInputSchema);
+      const tier = await membership.createMembershipTier(
+        sessionCtx.user,
+        c.req.param("publicationId"),
+        {
+          ...body,
+          ipAddress
+        }
+      );
+      return c.json({ tier }, 201);
+    });
+
+    app.patch(
+      "/api/v1/publications/:publicationId/tiers/:tierId",
+      async (c) => {
+        const ipAddress = getClientIp(c.req.raw.headers);
+        const sessionCtx = await authenticateRequest(c, true);
+        const body = await parseValidatedJson(
+          c,
+          updateMembershipTierInputSchema
+        );
+        const tier = await membership.updateMembershipTier(
+          sessionCtx.user,
+          c.req.param("publicationId"),
+          c.req.param("tierId"),
+          {
+            ...body,
+            ipAddress
+          }
+        );
+        return c.json({ tier });
+      }
+    );
+
+    app.delete(
+      "/api/v1/publications/:publicationId/tiers/:tierId",
+      async (c) => {
+        const ipAddress = getClientIp(c.req.raw.headers);
+        const sessionCtx = await authenticateRequest(c, true);
+        await membership.deleteMembershipTier(
+          sessionCtx.user,
+          c.req.param("publicationId"),
+          c.req.param("tierId"),
+          ipAddress
+        );
+        return c.json({ ok: true });
+      }
+    );
+
+    app.get("/api/v1/publications/:publicationId/memberships", async (c) => {
+      const sessionCtx = await authenticateRequest(c, false);
+      const rawStatus = c.req.query("status");
+      const rawKind = c.req.query("kind");
+
+      let status: ReaderMembershipStatus | undefined;
+      if (rawStatus !== undefined && rawStatus !== "") {
+        const parsed = membershipStatusQuerySchema.safeParse(rawStatus);
+        if (!parsed.success) {
+          throw new MembershipError(
+            "VALIDATION_ERROR",
+            "Invalid membership status filter.",
+            400
+          );
+        }
+        status = parsed.data;
+      }
+
+      let kind: ReaderMembershipKind | undefined;
+      if (rawKind !== undefined && rawKind !== "") {
+        const parsed = membershipKindQuerySchema.safeParse(rawKind);
+        if (!parsed.success) {
+          throw new MembershipError(
+            "VALIDATION_ERROR",
+            "Invalid membership kind filter.",
+            400
+          );
+        }
+        kind = parsed.data;
+      }
+
+      const memberships = await membership.listPublicationMemberships(
+        sessionCtx.user,
+        c.req.param("publicationId"),
+        status || kind ? { status, kind } : undefined
+      );
+      return c.json({ memberships });
+    });
+
+    app.post(
+      "/api/v1/publications/:publicationId/memberships/complimentary",
+      async (c) => {
+        const ipAddress = getClientIp(c.req.raw.headers);
+        const sessionCtx = await authenticateRequest(c, true);
+        const body = await parseValidatedJson(
+          c,
+          grantComplimentaryMembershipInputSchema
+        );
+        const createdMembership = await membership.grantComplimentaryMembership(
+          sessionCtx.user,
+          c.req.param("publicationId"),
+          {
+            ...body,
+            ipAddress
+          }
+        );
+        return c.json({ membership: createdMembership }, 201);
+      }
+    );
+
+    app.post(
+      "/api/v1/publications/:publicationId/memberships/:membershipId/revoke",
+      async (c) => {
+        const ipAddress = getClientIp(c.req.raw.headers);
+        const sessionCtx = await authenticateRequest(c, true);
+        await membership.revokePublicationMembership(
+          sessionCtx.user,
+          c.req.param("publicationId"),
+          c.req.param("membershipId"),
+          ipAddress
+        );
+        return c.json({ ok: true });
+      }
+    );
+
+    app.post(
+      "/api/v1/publications/:publicationId/entitlements",
+      async (c) => {
+        const ipAddress = getClientIp(c.req.raw.headers);
+        const sessionCtx = await authenticateRequest(c, true);
+        const body = await parseValidatedJson(c, grantEntitlementInputSchema);
+        const entitlement = await membership.grantPublicationEntitlement(
+          sessionCtx.user,
+          c.req.param("publicationId"),
+          {
+            ...body,
+            ipAddress
+          }
+        );
+        return c.json({ entitlement }, 201);
+      }
+    );
+
+    app.delete(
+      "/api/v1/publications/:publicationId/entitlements/:entitlementId",
+      async (c) => {
+        const ipAddress = getClientIp(c.req.raw.headers);
+        const sessionCtx = await authenticateRequest(c, true);
+        await membership.revokePublicationEntitlement(
+          sessionCtx.user,
+          c.req.param("publicationId"),
+          c.req.param("entitlementId"),
+          ipAddress
+        );
+        return c.json({ ok: true });
+      }
+    );
+
+    app.get("/api/v1/reader/memberships", async (c) => {
+      const sessionCtx = await authenticateRequest(c, false);
+      const memberships = await membership.listReaderMemberships(
+        sessionCtx.user
+      );
+      return c.json({ memberships });
+    });
+
+    app.get(
+      "/api/v1/public/publications/:publicationSlug/tiers",
+      async (c) => {
+        const tiers = await membership.listPublicPublicationTiers(
+          c.req.param("publicationSlug")
+        );
+        return c.json({ tiers });
+      }
+    );
+
+    app.get(
+      "/api/v1/public/publications/:publicationSlug/membership",
+      async (c) => {
+        const viewerUserId = await tryResolveViewerUserId(c);
+        const status = await membership.getReaderMembershipForPublication(
+          c.req.param("publicationSlug"),
+          viewerUserId
+        );
+        return c.json(status);
+      }
+    );
+
+    app.post(
+      "/api/v1/public/publications/:publicationSlug/membership/join",
+      async (c) => {
+        const ipAddress = getClientIp(c.req.raw.headers);
+        const sessionCtx = await authenticateRequest(c, true);
+        const status = await membership.joinPublicationFree(
+          sessionCtx.user,
+          c.req.param("publicationSlug"),
+          ipAddress
+        );
+        return c.json(status);
+      }
+    );
+
+    app.post(
+      "/api/v1/public/publications/:publicationSlug/membership/cancel",
+      async (c) => {
+        const ipAddress = getClientIp(c.req.raw.headers);
+        const sessionCtx = await authenticateRequest(c, true);
+        const status = await membership.cancelReaderMembership(
+          sessionCtx.user,
+          c.req.param("publicationSlug"),
+          ipAddress
+        );
+        return c.json(status);
       }
     );
   }

@@ -408,13 +408,10 @@ All coding agents operating in this repository must follow this three-phase work
 
 ## 15. Current Development Status & Roadmap Context
 
-- **Current Stage:** Initial repository setup (`AGENTS.md` architecture baseline established; application code not yet bootstrapped).
-- **Next Planned Milestone — Fedistack MVP 0.1 (Publishing Foundation):**
-  - Monorepo workspace bootstrap (Bun, TypeScript, Next.js, Hono, Drizzle).
-  - PostgreSQL database setup and initial core migrations.
-  - Administrator passwordless authentication and session management.
-  - Organizations and multi-publication management.
-  - Rich-text article editing (TipTap), draft persistence, and publish/unpublish workflows.
-  - Public article rendering and publication pages.
-  - Local development environment (`docker-compose` / `.env.example`) and foundational automated tests.
-- **Subsequent Milestones:** ActivityPub federation (`packages/federation`), reader memberships (`packages/membership`), newsletter delivery (`packages/newsletter`), the built-in payment framework (`packages/payments`), and the initial optional installable payment processor plugin (**Midtrans** under `plugins/payment-processors`, as the sole payment gateway supported for the MVP) will be implemented in dedicated follow-up phases after MVP 0.1.
+- **Completed Milestones:**
+  - **Fedistack MVP 0.1 (Publishing Foundation):** Monorepo workspace (`Bun`, `TypeScript`, `Next.js`, `Hono`, `Drizzle`), PostgreSQL schema & migrations, passwordless magic-link authentication & RBAC (`packages/auth`), multi-tenant organizations/publications, structured TipTap/ProseMirror article editor & sanitized rendering (`packages/publishing`), public publication/article pages with server-side paywall stripping, and unit/PostgreSQL integration tests.
+  - **Phase 3 — Reader Memberships & Entitlements (`packages/membership`):** Publication membership tiers, free reader self-service join/cancel, publisher complimentary access grants & revocations, time-bounded `content_entitlements` wired into `PublishingService` (`EntitlementChecker`), and free-only operating mode with zero preinstalled payment plugins.
+- **Upcoming Milestones:**
+  - Durable background jobs (`apps/worker`) and newsletter delivery (`packages/newsletter`).
+  - ActivityPub federation (`packages/federation` with Fedify).
+  - Built-in provider-neutral billing framework (`packages/payments`) and the initial optional installable payment processor plugin (**Midtrans** under `plugins/payment-processors`, as the sole first-party payment gateway supported for the MVP).

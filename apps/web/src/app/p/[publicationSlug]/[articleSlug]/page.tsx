@@ -1,13 +1,18 @@
 "use client";
 
-import { Alert, Badge, Card } from "@fedistack/ui";
+import { Alert, Badge, Button, Card } from "@fedistack/ui";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import * as React from "react";
 import {
   ApiClientError,
+  fetchCurrentSessionApi,
   fetchPublicArticleApi,
-  type PublicArticleDetail
+  fetchPublicPublicationMembershipApi,
+  joinPublicPublicationFreeApi,
+  type PublicArticleDetail,
+  type ReaderMembershipStatusView,
+  type SessionPayload
 } from "@/lib/api-client";
 
 export default function PublicArticlePage() {
@@ -16,16 +21,32 @@ export default function PublicArticlePage() {
   const articleSlug = params.articleSlug;
 
   const [data, setData] = React.useState<PublicArticleDetail | null>(null);
+  const [sessionData, setSessionData] = React.useState<SessionPayload | null>(
+    null
+  );
+  const [membershipStatus, setMembershipStatus] =
+    React.useState<ReaderMembershipStatusView | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
   const [notFound, setNotFound] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [isJoining, setIsJoining] = React.useState(false);
+
+  const loadArticleAndMembership = React.useCallback(async () => {
+    const [articleData, session, memberStatus] = await Promise.all([
+      fetchPublicArticleApi(publicationSlug, articleSlug),
+      fetchCurrentSessionApi().catch(() => null),
+      fetchPublicPublicationMembershipApi(publicationSlug).catch(() => null)
+    ]);
+    setData(articleData);
+    setSessionData(session);
+    setMembershipStatus(memberStatus);
+  }, [publicationSlug, articleSlug]);
 
   React.useEffect(() => {
     let active = true;
-    fetchPublicArticleApi(publicationSlug, articleSlug)
-      .then((res) => {
+    loadArticleAndMembership()
+      .then(() => {
         if (!active) return;
-        setData(res);
         setIsLoading(false);
       })
       .catch((err: unknown) => {
@@ -43,7 +64,26 @@ export default function PublicArticlePage() {
     return () => {
       active = false;
     };
-  }, [publicationSlug, articleSlug]);
+  }, [loadArticleAndMembership]);
+
+  async function handleJoinFree() {
+    if (!sessionData) return;
+    setErrorMessage(null);
+    setIsJoining(true);
+    try {
+      await joinPublicPublicationFreeApi(
+        sessionData.csrfToken,
+        publicationSlug
+      );
+      await loadArticleAndMembership();
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Failed to join publication."
+      );
+    } finally {
+      setIsJoining(false);
+    }
+  }
 
   if (isLoading) {
     return (
@@ -76,7 +116,7 @@ export default function PublicArticlePage() {
     );
   }
 
-  if (errorMessage || !data) {
+  if (!data) {
     return (
       <main className="mx-auto max-w-3xl px-6 py-12">
         <Alert variant="error" title="Error loading article">
@@ -87,6 +127,10 @@ export default function PublicArticlePage() {
   }
 
   const { publication, article } = data;
+  const currentMembership = membershipStatus?.membership ?? null;
+  const hasActiveMembership =
+    currentMembership !== null &&
+    currentMembership.effectiveStatus === "active";
 
   return (
     <main className="mx-auto max-w-3xl space-y-8 px-6 py-12">
@@ -97,10 +141,22 @@ export default function PublicArticlePage() {
         >
           &larr; {publication.name}
         </Link>
-        <Link href="/login" className="text-xs hover:underline">
-          Member sign in
-        </Link>
+        {sessionData ? (
+          <Link href="/dashboard" className="text-xs hover:underline">
+            Dashboard
+          </Link>
+        ) : (
+          <Link href="/login" className="text-xs hover:underline">
+            Member sign in
+          </Link>
+        )}
       </nav>
+
+      {errorMessage ? (
+        <Alert variant="error" title="Membership action failed">
+          {errorMessage}
+        </Alert>
+      ) : null}
 
       <article className="space-y-6 rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
         <header className="space-y-3 border-b border-slate-100 pb-6">
@@ -140,24 +196,68 @@ export default function PublicArticlePage() {
             <h2 className="text-base font-semibold text-amber-950">
               This post is for members of {publication.name}
             </h2>
-            <p className="text-sm text-amber-900">
-              Sign in with your member email to read the full article once
-              membership access is active.
-            </p>
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link
-                href="/login"
-                className="inline-flex items-center rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-              >
-                Sign in with Magic Link
-              </Link>
-              <Link
-                href={`/p/${publication.slug}`}
-                className="inline-flex items-center rounded-md border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-950 hover:bg-amber-100"
-              >
-                Browse public posts
-              </Link>
-            </div>
+            {!sessionData ? (
+              <>
+                <p className="text-sm text-amber-900">
+                  Sign in with your member email to read the full article once
+                  membership access is active.
+                </p>
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <Link
+                    href="/login"
+                    className="inline-flex items-center rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                  >
+                    Sign in with Magic Link
+                  </Link>
+                  <Link
+                    href={`/p/${publication.slug}`}
+                    className="inline-flex items-center rounded-md border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-950 hover:bg-amber-100"
+                  >
+                    Browse public posts
+                  </Link>
+                </div>
+              </>
+            ) : !hasActiveMembership ? (
+              <>
+                <p className="text-sm text-amber-900">
+                  Signed in as <strong>{sessionData.user.email}</strong>. Join{" "}
+                  {publication.name} for free or request a complimentary member
+                  entitlement from the publisher.
+                </p>
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <Button
+                    variant="primary"
+                    isLoading={isJoining}
+                    onClick={handleJoinFree}
+                  >
+                    {isJoining ? "Joining..." : "Join for free"}
+                  </Button>
+                  <Link
+                    href={`/p/${publication.slug}`}
+                    className="inline-flex items-center rounded-md border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-950 hover:bg-amber-100"
+                  >
+                    Browse public posts
+                  </Link>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-amber-900">
+                  You hold an active <strong>{currentMembership?.kind}</strong>{" "}
+                  membership, which does not currently include entitlement for
+                  members-only articles. Ask the publisher for complimentary
+                  member access.
+                </p>
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <Link
+                    href={`/p/${publication.slug}`}
+                    className="inline-flex items-center rounded-md border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-950 hover:bg-amber-100"
+                  >
+                    Browse public posts
+                  </Link>
+                </div>
+              </>
+            )}
           </div>
         ) : null}
       </article>

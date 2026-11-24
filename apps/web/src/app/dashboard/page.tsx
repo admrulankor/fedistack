@@ -12,17 +12,20 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import {
+  cancelPublicPublicationMembershipApi,
   createOrganizationApi,
   createPublicationApi,
   fetchCurrentSessionApi,
   getOrganizationDetailApi,
   listOrganizationsApi,
   listPublicationsApi,
+  listReaderMembershipsApi,
   logoutSessionApi,
   type OrganizationDetail,
   type OrganizationRole,
   type OrganizationSummary,
   type PublicationSummary,
+  type ReaderMembershipListItem,
   removeOrganizationMemberApi,
   type SessionPayload,
   updateOrganizationApi,
@@ -48,6 +51,9 @@ export default function DashboardPage() {
   const [publications, setPublications] = React.useState<PublicationSummary[]>(
     []
   );
+  const [readerMemberships, setReaderMemberships] = React.useState<
+    ReaderMembershipListItem[]
+  >([]);
   const [isLoading, setIsLoading] = React.useState(true);
   const [isSigningOut, setIsSigningOut] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -79,12 +85,14 @@ export default function DashboardPage() {
   const [isSavingMember, setIsSavingMember] = React.useState(false);
 
   const loadWorkspaceData = React.useCallback(async () => {
-    const [orgs, pubs] = await Promise.all([
+    const [orgs, pubs, readerSubs] = await Promise.all([
       listOrganizationsApi(),
-      listPublicationsApi()
+      listPublicationsApi(),
+      listReaderMembershipsApi()
     ]);
     setOrganizations(orgs);
     setPublications(pubs);
+    setReaderMemberships(readerSubs);
 
     const adminOrg = orgs.find(
       (org) => org.role === "owner" || org.role === "admin"
@@ -301,6 +309,24 @@ export default function DashboardPage() {
         err instanceof Error
           ? err.message
           : "Failed to remove organization member."
+      );
+    }
+  }
+
+  async function handleCancelReaderMembership(publicationSlug: string) {
+    if (!sessionData) return;
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      await cancelPublicPublicationMembershipApi(
+        sessionData.csrfToken,
+        publicationSlug
+      );
+      await loadWorkspaceData();
+      setStatusMessage("Membership canceled.");
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Failed to cancel membership."
       );
     }
   }
@@ -540,6 +566,80 @@ export default function DashboardPage() {
                   >
                     Open workspace
                   </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <Card className="space-y-4">
+        <h2 className="text-lg font-semibold text-slate-900">
+          Your Reader Memberships ({readerMemberships.length})
+        </h2>
+
+        {readerMemberships.length === 0 ? (
+          <p className="text-sm text-slate-500">
+            You have not joined any publications as a reader yet.
+          </p>
+        ) : (
+          <div className="divide-y divide-slate-200">
+            {readerMemberships.map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
+              >
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      href={`/p/${item.publicationSlug}`}
+                      className="font-semibold text-slate-900 hover:underline"
+                    >
+                      {item.publicationName}
+                    </Link>
+                    <Badge>{item.kind}</Badge>
+                    <Badge
+                      variant={
+                        item.effectiveStatus === "active"
+                          ? "success"
+                          : item.effectiveStatus === "expired"
+                            ? "warning"
+                            : "default"
+                      }
+                    >
+                      {item.effectiveStatus}
+                    </Badge>
+                    {item.hasPremiumEntitlement ? (
+                      <Badge variant="admin">Premium access</Badge>
+                    ) : null}
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    {item.tierName ? `Tier: ${item.tierName} · ` : ""}
+                    Joined {new Date(item.startedAt).toLocaleDateString()}
+                    {item.activeEntitlementExpiresAt
+                      ? ` · Access until ${new Date(item.activeEntitlementExpiresAt).toLocaleDateString()}`
+                      : ""}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Link
+                    href={`/p/${item.publicationSlug}`}
+                    className="inline-flex items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Read
+                  </Link>
+                  {item.effectiveStatus === "active" ? (
+                    <Button
+                      variant="ghost"
+                      className="px-2.5 py-1.5 text-xs text-red-600 hover:bg-red-50"
+                      onClick={() =>
+                        handleCancelReaderMembership(item.publicationSlug)
+                      }
+                    >
+                      Cancel
+                    </Button>
+                  ) : null}
                 </div>
               </div>
             ))}

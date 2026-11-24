@@ -96,3 +96,112 @@
   margin-top: 1.75rem;
   margin-bottom: 1.75rem;
 }
+
+.fedistack-editor-content {
+  min-height: 440px;
+  padding: 0.5rem 0 4rem;
+}
+
+.fedistack-editor-content > * + * {
+  margin-top: 1.125rem;
+}
+
+.fedistack-editor-content h1 {
+  font-size: 1.875rem;
+  line-height: 2.25rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.fedistack-editor-content h2 {
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.fedistack-editor-content h3 {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.fedistack-editor-content h4 {
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.fedistack-editor-content p {
+  font-size: 1.0625rem;
+  line-height: 1.75rem;
+  color: #1e293b;
+}
+
+.fedistack-editor-content blockquote {
+  border-left: 4px solid #cbd5e1;
+  padding-left: 1rem;
+  font-style: italic;
+  color: #334155;
+}
+
+.fedistack-editor-content ul {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+  color: #1e293b;
+}
+
+.fedistack-editor-content ol {
+  list-style-type: decimal;
+  padding-left: 1.5rem;
+  color: #1e293b;
+}
+
+.fedistack-editor-content li + li {
+  margin-top: 0.375rem;
+}
+
+.fedistack-editor-content pre {
+  overflow-x: auto;
+  border-radius: 0.5rem;
+  background-color: #0f172a;
+  padding: 1rem;
+  color: #f8fafc;
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+}
+
+.fedistack-editor-content code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.875em;
+}
+
+.fedistack-editor-content p code {
+  border-radius: 0.25rem;
+  background-color: #f1f5f9;
+  padding: 0.125rem 0.375rem;
+  color: #0f172a;
+}
+
+.fedistack-editor-content a {
+  color: #4338ca;
+  text-decoration: underline;
+  cursor: text;
+}
+
+.fedistack-editor-content hr {
+  border: 0;
+  border-top: 1px solid #e2e8f0;
+  margin-top: 1.75rem;
+  margin-bottom: 1.75rem;
+}
+
+.fedistack-editor-content p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: #94a3b8;
+  pointer-events: none;
+  height: 0;
+}

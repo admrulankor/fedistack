@@ -15,17 +15,27 @@ import {
   type ArticleStatus,
   type ArticleVisibility,
   createEditorialArticleApi,
+  createMembershipTierApi,
   deleteEditorialArticleApi,
+  deleteMembershipTierApi,
   type EditorialArticleSummary,
   fetchCurrentSessionApi,
   getPublicationDetailApi,
+  grantComplimentaryMembershipApi,
   listEditorialArticlesApi,
+  listPublicationMembershipsApi,
+  listPublicationTiersApi,
+  type MembershipTier,
+  type MembershipTierKind,
   type PublicationDetail,
+  type PublicationMemberRosterItem,
   type PublicationRole,
   publishEditorialArticleApi,
   removePublicationMemberApi,
+  revokePublicationMembershipApi,
   type SessionPayload,
   unpublishEditorialArticleApi,
+  updateMembershipTierApi,
   updatePublicationApi,
   upsertPublicationMemberApi
 } from "@/lib/api-client";
@@ -66,6 +76,24 @@ export default function PublicationWorkspacePage() {
     React.useState<PublicationRole>("author");
   const [isSavingMember, setIsSavingMember] = React.useState(false);
 
+  // Membership tiers & reader roster state
+  const [tiers, setTiers] = React.useState<MembershipTier[]>([]);
+  const [readerMembers, setReaderMembers] = React.useState<
+    PublicationMemberRosterItem[]
+  >([]);
+  const [tierName, setTierName] = React.useState("");
+  const [tierSlug, setTierSlug] = React.useState("");
+  const [tierKind, setTierKind] = React.useState<MembershipTierKind>("free");
+  const [tierGrantsPremium, setTierGrantsPremium] = React.useState(false);
+  const [tierDescription, setTierDescription] = React.useState("");
+  const [isSavingTier, setIsSavingTier] = React.useState(false);
+
+  const [compEmail, setCompEmail] = React.useState("");
+  const [compTierId, setCompTierId] = React.useState("");
+  const [compExpiresAt, setCompExpiresAt] = React.useState("");
+  const [compNotes, setCompNotes] = React.useState("");
+  const [isGrantingComp, setIsGrantingComp] = React.useState(false);
+
   const loadPublicationData = React.useCallback(
     async (filter: "all" | ArticleStatus) => {
       const [pubDetail, articleRows] = await Promise.all([
@@ -80,6 +108,18 @@ export default function PublicationWorkspacePage() {
       setPubSlug(pubDetail.publication.slug);
       setPubDescription(pubDetail.publication.description ?? "");
       setArticles(articleRows);
+
+      if (
+        pubDetail.effectiveRole === "admin" ||
+        pubDetail.effectiveRole === "editor"
+      ) {
+        const [tierRows, rosterRows] = await Promise.all([
+          listPublicationTiersApi(publicationId),
+          listPublicationMembershipsApi(publicationId)
+        ]);
+        setTiers(tierRows);
+        setReaderMembers(rosterRows);
+      }
     },
     [publicationId]
   );
@@ -271,6 +311,137 @@ export default function PublicationWorkspacePage() {
         err instanceof Error
           ? err.message
           : "Failed to remove publication member."
+      );
+    }
+  }
+
+  async function handleCreateTier(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!sessionData) return;
+    setErrorMessage(null);
+    setStatusMessage(null);
+    setIsSavingTier(true);
+
+    try {
+      await createMembershipTierApi(sessionData.csrfToken, publicationId, {
+        name: tierName,
+        slug: tierSlug,
+        description: tierDescription.trim() || null,
+        kind: tierKind,
+        grantsPremiumAccess: tierGrantsPremium
+      });
+      setTierName("");
+      setTierSlug("");
+      setTierDescription("");
+      setTierKind("free");
+      setTierGrantsPremium(false);
+      await loadPublicationData(statusFilter);
+      setStatusMessage("Created membership tier.");
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Failed to create membership tier."
+      );
+    } finally {
+      setIsSavingTier(false);
+    }
+  }
+
+  async function handleToggleTierActive(tier: MembershipTier) {
+    if (!sessionData) return;
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      await updateMembershipTierApi(
+        sessionData.csrfToken,
+        publicationId,
+        tier.id,
+        { isActive: !tier.isActive }
+      );
+      await loadPublicationData(statusFilter);
+      setStatusMessage(
+        `Tier "${tier.name}" marked ${tier.isActive ? "inactive" : "active"}.`
+      );
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Failed to update membership tier."
+      );
+    }
+  }
+
+  async function handleDeleteTier(tierId: string) {
+    if (!sessionData) return;
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      await deleteMembershipTierApi(
+        sessionData.csrfToken,
+        publicationId,
+        tierId
+      );
+      await loadPublicationData(statusFilter);
+      setStatusMessage("Deleted membership tier.");
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Failed to delete membership tier."
+      );
+    }
+  }
+
+  async function handleGrantComplimentary(
+    event: React.FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault();
+    if (!sessionData) return;
+    setErrorMessage(null);
+    setStatusMessage(null);
+    setIsGrantingComp(true);
+
+    try {
+      const expiresAtIso = compExpiresAt.trim()
+        ? new Date(compExpiresAt).toISOString()
+        : null;
+      await grantComplimentaryMembershipApi(
+        sessionData.csrfToken,
+        publicationId,
+        {
+          email: compEmail,
+          tierId: compTierId || null,
+          expiresAt: expiresAtIso,
+          notes: compNotes.trim() || null
+        }
+      );
+      setCompEmail("");
+      setCompTierId("");
+      setCompExpiresAt("");
+      setCompNotes("");
+      await loadPublicationData(statusFilter);
+      setStatusMessage("Granted complimentary membership.");
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : "Failed to grant complimentary membership."
+      );
+    } finally {
+      setIsGrantingComp(false);
+    }
+  }
+
+  async function handleRevokeReaderMembership(membershipId: string) {
+    if (!sessionData) return;
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      await revokePublicationMembershipApi(
+        sessionData.csrfToken,
+        publicationId,
+        membershipId
+      );
+      await loadPublicationData(statusFilter);
+      setStatusMessage("Revoked reader membership and active entitlements.");
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Failed to revoke membership."
       );
     }
   }
@@ -618,6 +789,256 @@ export default function PublicationWorkspacePage() {
                 {isSavingMember ? "Saving..." : "Add / Update member"}
               </Button>
             </form>
+          </Card>
+        </section>
+      ) : null}
+
+      {canPublish ? (
+        <section className="space-y-6">
+          <Card className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">
+                  Membership Tiers ({tiers.length})
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Define free or paid tiers and whether free membership grants
+                  access to members-only posts.
+                </p>
+              </div>
+            </div>
+
+            {tiers.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                No tiers configured yet. Readers can still join for free by
+                default.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-200 rounded-lg border border-slate-200">
+                {tiers.map((tier) => (
+                  <div
+                    key={tier.id}
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-slate-900">
+                          {tier.name}
+                        </span>
+                        <Badge>{tier.kind}</Badge>
+                        {tier.grantsPremiumAccess ? (
+                          <Badge variant="admin">Grants members-only access</Badge>
+                        ) : null}
+                        <Badge variant={tier.isActive ? "success" : "warning"}>
+                          {tier.isActive ? "active" : "inactive"}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-slate-500">
+                        Slug: <code>{tier.slug}</code>
+                        {tier.description ? ` · ${tier.description}` : ""}
+                      </p>
+                    </div>
+
+                    {canAdminister ? (
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="secondary"
+                          className="px-2.5 py-1 text-xs"
+                          onClick={() => handleToggleTierActive(tier)}
+                        >
+                          {tier.isActive ? "Deactivate" : "Activate"}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          className="px-2.5 py-1 text-xs text-red-600 hover:bg-red-50"
+                          onClick={() => handleDeleteTier(tier.id)}
+                        >
+                          Delete
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {canAdminister ? (
+              <form
+                onSubmit={handleCreateTier}
+                className="space-y-3 border-t border-slate-200 pt-4"
+              >
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Create Membership Tier
+                </h3>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                  <Input
+                    label="Tier name"
+                    required
+                    placeholder="Supporter"
+                    value={tierName}
+                    onChange={(e) => setTierName(e.target.value)}
+                  />
+                  <Input
+                    label="Tier slug"
+                    required
+                    placeholder="supporter"
+                    value={tierSlug}
+                    onChange={(e) => setTierSlug(e.target.value)}
+                  />
+                  <Select
+                    label="Kind"
+                    value={tierKind}
+                    onChange={(e) =>
+                      setTierKind(e.target.value as MembershipTierKind)
+                    }
+                    options={[
+                      { value: "free", label: "Free" },
+                      { value: "paid", label: "Paid" }
+                    ]}
+                  />
+                </div>
+                <Input
+                  label="Description (optional)"
+                  placeholder="Access to subscriber-only dispatches and archives."
+                  value={tierDescription}
+                  onChange={(e) => setTierDescription(e.target.value)}
+                />
+                <label className="flex items-center gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={tierGrantsPremium}
+                    onChange={(e) => setTierGrantsPremium(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300"
+                  />
+                  Grants access to members-only articles
+                </label>
+                <Button type="submit" isLoading={isSavingTier}>
+                  {isSavingTier ? "Creating tier..." : "Create tier"}
+                </Button>
+              </form>
+            ) : null}
+          </Card>
+
+          <Card className="space-y-4">
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900">
+                Reader Memberships &amp; Complimentary Access (
+                {readerMembers.length})
+              </h2>
+              <p className="text-xs text-slate-500">
+                Private publication subscriber roster and complimentary access
+                grants. Never exposed publicly.
+              </p>
+            </div>
+
+            {canAdminister ? (
+              <form
+                onSubmit={handleGrantComplimentary}
+                className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4"
+              >
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Grant Complimentary Access
+                </h3>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                  <Input
+                    label="Reader email"
+                    type="email"
+                    required
+                    placeholder="reader@example.com"
+                    value={compEmail}
+                    onChange={(e) => setCompEmail(e.target.value)}
+                  />
+                  <Select
+                    label="Tier (optional)"
+                    value={compTierId}
+                    onChange={(e) => setCompTierId(e.target.value)}
+                    options={[
+                      { value: "", label: "No specific tier" },
+                      ...tiers.map((t) => ({
+                        value: t.id,
+                        label: `${t.name} (${t.kind})`
+                      }))
+                    ]}
+                  />
+                  <Input
+                    label="Expires at (optional)"
+                    type="datetime-local"
+                    value={compExpiresAt}
+                    onChange={(e) => setCompExpiresAt(e.target.value)}
+                    helperText="Leave blank for indefinite complimentary access."
+                  />
+                </div>
+                <Input
+                  label="Internal notes (optional)"
+                  placeholder="Press pass / contributor grant"
+                  value={compNotes}
+                  onChange={(e) => setCompNotes(e.target.value)}
+                />
+                <Button type="submit" isLoading={isGrantingComp}>
+                  {isGrantingComp
+                    ? "Granting..."
+                    : "Grant complimentary access"}
+                </Button>
+              </form>
+            ) : null}
+
+            {readerMembers.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                No reader memberships yet.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-200 rounded-lg border border-slate-200">
+                {readerMembers.map((member) => (
+                  <div
+                    key={member.id}
+                    className="flex flex-wrap items-center justify-between gap-4 px-4 py-3 text-sm"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-slate-900">
+                          {member.email}
+                        </span>
+                        <Badge>{member.kind}</Badge>
+                        <Badge
+                          variant={
+                            member.effectiveStatus === "active"
+                              ? "success"
+                              : member.effectiveStatus === "expired"
+                                ? "warning"
+                                : "default"
+                          }
+                        >
+                          {member.effectiveStatus}
+                        </Badge>
+                        {member.hasPremiumEntitlement ? (
+                          <Badge variant="admin">Premium entitled</Badge>
+                        ) : null}
+                      </div>
+                      <p className="text-xs text-slate-500">
+                        {member.tierName ? `Tier: ${member.tierName} · ` : ""}
+                        Joined {new Date(member.startedAt).toLocaleDateString()}
+                        {member.entitlementExpiresAt
+                          ? ` · Entitlement expires ${new Date(member.entitlementExpiresAt).toLocaleString()}`
+                          : ""}
+                        {member.notes ? ` · Note: ${member.notes}` : ""}
+                      </p>
+                    </div>
+
+                    {canAdminister &&
+                    (member.effectiveStatus === "active" ||
+                      member.hasPremiumEntitlement) ? (
+                      <Button
+                        variant="ghost"
+                        className="px-2.5 py-1 text-xs text-red-600 hover:bg-red-50"
+                        onClick={() => handleRevokeReaderMembership(member.id)}
+                      >
+                        Revoke
+                      </Button>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            )}
           </Card>
         </section>
       ) : null}

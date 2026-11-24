@@ -76,7 +76,20 @@ async function main(): Promise<void> {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+function isExecutedDirectly(): boolean {
+  const entry = process.argv[1];
+  if (!entry) {
+    return false;
+  }
+  const currentFile = path.resolve(fileURLToPath(import.meta.url));
+  const invokedFile = path.resolve(entry);
+  if (process.platform === "win32") {
+    return currentFile.toLowerCase() === invokedFile.toLowerCase();
+  }
+  return currentFile === invokedFile;
+}
+
+if (isExecutedDirectly()) {
   main().catch((err: unknown) => {
     console.error("Database migration failed:", err);
     process.exit(1);
