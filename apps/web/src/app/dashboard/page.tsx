@@ -4,6 +4,7 @@ import {
   Alert,
   Badge,
   Button,
+  buttonClasses,
   Card,
   Input,
   Select
@@ -556,13 +557,19 @@ export default function DashboardPage() {
                 <div className="flex items-center gap-2">
                   <Link
                     href={`/p/${pub.slug}`}
-                    className="inline-flex items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    className={buttonClasses({
+                      variant: "secondary",
+                      size: "sm"
+                    })}
                   >
                     Public site
                   </Link>
                   <Link
                     href={`/dashboard/publications/${pub.id}`}
-                    className="inline-flex items-center rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+                    className={buttonClasses({
+                      variant: "primary",
+                      size: "sm"
+                    })}
                   >
                     Open workspace
                   </Link>
@@ -625,14 +632,18 @@ export default function DashboardPage() {
                 <div className="flex items-center gap-2">
                   <Link
                     href={`/p/${item.publicationSlug}`}
-                    className="inline-flex items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    className={buttonClasses({
+                      variant: "secondary",
+                      size: "sm"
+                    })}
                   >
                     Read
                   </Link>
                   {item.effectiveStatus === "active" ? (
                     <Button
                       variant="ghost"
-                      className="px-2.5 py-1.5 text-xs text-red-600 hover:bg-red-50"
+                      size="sm"
+                      className="text-red-600 hover:bg-red-50"
                       onClick={() =>
                         handleCancelReaderMembership(item.publicationSlug)
                       }
@@ -680,7 +691,7 @@ export default function DashboardPage() {
 
                 <Button
                   variant="secondary"
-                  className="px-3 py-1.5 text-xs"
+                  size="sm"
                   onClick={() => handleOpenOrganization(org.id)}
                 >
                   Manage organization
@@ -704,7 +715,7 @@ export default function DashboardPage() {
             </div>
             <Button
               variant="ghost"
-              className="text-xs"
+              size="sm"
               onClick={() => setSelectedOrgDetail(null)}
             >
               Close
@@ -755,7 +766,8 @@ export default function DashboardPage() {
                   {selectedOrgDetail.role === "owner" ? (
                     <Button
                       variant="ghost"
-                      className="px-2 py-1 text-xs text-red-600 hover:bg-red-50"
+                      size="xs"
+                      className="text-red-600 hover:bg-red-50"
                       onClick={() => handleRemoveOrgMember(member.userId)}
                     >
                       Remove

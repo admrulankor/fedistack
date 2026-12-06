@@ -59,7 +59,7 @@ function PaywallBoundaryNodeView({
           <button
             type="button"
             onClick={() => deleteNode()}
-            className="rounded border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium text-amber-900 transition-colors hover:bg-amber-100"
+            className="rounded-sm border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium text-amber-900 transition-colors hover:bg-amber-100"
           >
             Remove
           </button>

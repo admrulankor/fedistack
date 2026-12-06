@@ -158,7 +158,7 @@ export default function PublicArticlePage() {
         </Alert>
       ) : null}
 
-      <article className="space-y-6 rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
+      <article className="space-y-6 rounded-xl border border-slate-200 bg-white p-8 shadow-xs">
         <header className="space-y-3 border-b border-slate-100 pb-6">
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
             <span>{article.authorName}</span>
@@ -205,13 +205,13 @@ export default function PublicArticlePage() {
                 <div className="flex flex-wrap items-center gap-3 pt-1">
                   <Link
                     href="/login"
-                    className="inline-flex items-center rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+                    className="inline-flex items-center rounded-md border border-transparent bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
                   >
                     Sign in with Magic Link
                   </Link>
                   <Link
                     href={`/p/${publication.slug}`}
-                    className="inline-flex items-center rounded-md border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-950 hover:bg-amber-100"
+                    className="inline-flex items-center rounded-md border border-amber-300 bg-white px-4 py-2.5 text-sm font-medium text-amber-950 hover:bg-amber-100"
                   >
                     Browse public posts
                   </Link>
@@ -234,7 +234,7 @@ export default function PublicArticlePage() {
                   </Button>
                   <Link
                     href={`/p/${publication.slug}`}
-                    className="inline-flex items-center rounded-md border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-950 hover:bg-amber-100"
+                    className="inline-flex items-center rounded-md border border-amber-300 bg-white px-4 py-2.5 text-sm font-medium text-amber-950 hover:bg-amber-100"
                   >
                     Browse public posts
                   </Link>
@@ -251,7 +251,7 @@ export default function PublicArticlePage() {
                 <div className="flex flex-wrap items-center gap-3 pt-1">
                   <Link
                     href={`/p/${publication.slug}`}
-                    className="inline-flex items-center rounded-md border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-950 hover:bg-amber-100"
+                    className="inline-flex items-center rounded-md border border-amber-300 bg-white px-4 py-2.5 text-sm font-medium text-amber-950 hover:bg-amber-100"
                   >
                     Browse public posts
                   </Link>

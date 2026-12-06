@@ -1,7 +1,14 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@source "../../../../packages/ui/src";
 
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@layer components {
 .fedistack-article-content > * + * {
   margin-top: 1.125rem;
 }
@@ -204,4 +211,5 @@
   color: #94a3b8;
   pointer-events: none;
   height: 0;
+}
 }

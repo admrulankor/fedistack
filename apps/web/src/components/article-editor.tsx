@@ -314,7 +314,7 @@ export function ArticleEditor({
   return (
     <div className="space-y-3">
       {!disabled ? (
-        <div className="sticky top-14 z-20 rounded-xl border border-slate-200 bg-white/95 shadow-sm backdrop-blur">
+        <div className="sticky top-14 z-20 rounded-xl border border-slate-200 bg-white/95 shadow-xs backdrop-blur-sm">
           <div className="flex flex-wrap items-center gap-1 px-2.5 py-2">
             <ToolbarButton
               label="Undo (Ctrl+Z)"
@@ -351,7 +351,7 @@ export function ArticleEditor({
               disabled={!editor}
               value={editor ? getCurrentHeadingValue(editor) : "paragraph"}
               onChange={(e) => handleHeadingChange(e.target.value)}
-              className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs font-medium text-slate-800 focus:border-slate-900 focus:outline-none"
+              className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs font-medium text-slate-800 focus:border-slate-900 focus:outline-hidden"
             >
               <option value="paragraph">Normal text</option>
               <option value="h1">Heading 1</option>
@@ -499,7 +499,7 @@ export function ArticleEditor({
                   }}
                   placeholder="https://example.com or /p/publication"
                   aria-label="Link URL"
-                  className="min-w-[240px] flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                  className="min-w-[240px] flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-hidden"
                 />
                 <button
                   type="button"
@@ -549,7 +549,7 @@ export function ArticleEditor({
             <button
               type="button"
               onClick={onSwitchToMembersOnly}
-              className="rounded border border-amber-400 bg-white px-2.5 py-1 font-medium text-amber-950 hover:bg-amber-100"
+              className="rounded-sm border border-amber-400 bg-white px-2.5 py-1 font-medium text-amber-950 hover:bg-amber-100"
             >
               Switch to Members only
             </button>
@@ -599,7 +599,7 @@ export function ArticleEditor({
                   title={btn.title}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={btn.action}
-                  className={`rounded px-2 py-1 text-xs font-medium transition-colors ${
+                  className={`rounded-sm px-2 py-1 text-xs font-medium transition-colors ${
                     active
                       ? "bg-white text-slate-900"
                       : "text-slate-100 hover:bg-slate-800"
@@ -614,7 +614,7 @@ export function ArticleEditor({
               title="Link"
               onMouseDown={(e) => e.preventDefault()}
               onClick={openLinkEditor}
-              className={`rounded px-2 py-1 text-xs font-medium transition-colors ${
+              className={`rounded-sm px-2 py-1 text-xs font-medium transition-colors ${
                 editor?.isActive("link")
                   ? "bg-indigo-400 text-slate-950"
                   : "text-slate-100 hover:bg-slate-800"

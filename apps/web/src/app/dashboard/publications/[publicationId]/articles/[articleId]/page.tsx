@@ -4,6 +4,7 @@ import {
   Alert,
   Badge,
   Button,
+  buttonClasses,
   Card,
   Input,
   Select,
@@ -504,7 +505,7 @@ export default function EditorialArticlePage() {
 
   return (
     <div className="min-h-screen bg-white">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <Link
@@ -542,7 +543,8 @@ export default function EditorialArticlePage() {
           <div className="flex items-center gap-2">
             <Button
               variant={isPreviewMode ? "primary" : "ghost"}
-              className="px-3 py-1.5 text-xs"
+              size="sm"
+              className="whitespace-nowrap"
               onClick={() => setIsPreviewMode((prev) => !prev)}
             >
               {isPreviewMode ? "Back to editor" : "Preview"}
@@ -550,7 +552,8 @@ export default function EditorialArticlePage() {
 
             <Button
               variant={isSettingsOpen ? "secondary" : "ghost"}
-              className="px-3 py-1.5 text-xs"
+              size="sm"
+              className="whitespace-nowrap"
               onClick={() => setIsSettingsOpen((prev) => !prev)}
             >
               Settings
@@ -559,8 +562,9 @@ export default function EditorialArticlePage() {
             {canEdit ? (
               <Button
                 variant="secondary"
+                size="sm"
                 isLoading={isSaving}
-                className="px-3 py-1.5 text-xs"
+                className="whitespace-nowrap"
                 onClick={() => void saveChanges()}
               >
                 {isSaving ? "Saving..." : "Save"}
@@ -570,7 +574,11 @@ export default function EditorialArticlePage() {
             {article.status === "published" ? (
               <Link
                 href={`/p/${pubDetail.publication.slug}/${article.slug}`}
-                className="hidden items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-900 hover:bg-slate-50 sm:inline-flex"
+                className={buttonClasses({
+                  variant: "secondary",
+                  size: "sm",
+                  className: "hidden whitespace-nowrap sm:inline-flex"
+                })}
               >
                 View live
               </Link>
@@ -579,8 +587,9 @@ export default function EditorialArticlePage() {
             {canPublish && article.status !== "published" ? (
               <Button
                 variant="primary"
+                size="sm"
                 isLoading={isTransitioning}
-                className="px-3 py-1.5 text-xs"
+                className="whitespace-nowrap"
                 onClick={handlePublish}
               >
                 Publish
@@ -590,8 +599,9 @@ export default function EditorialArticlePage() {
             {canPublish && article.status === "published" ? (
               <Button
                 variant="secondary"
+                size="sm"
                 isLoading={isTransitioning}
-                className="px-3 py-1.5 text-xs"
+                className="whitespace-nowrap"
                 onClick={handleUnpublish}
               >
                 Unpublish
@@ -684,15 +694,15 @@ export default function EditorialArticlePage() {
                   <div className="flex items-center gap-2">
                     <Button
                       variant="danger"
+                      size="sm"
                       isLoading={isTransitioning}
-                      className="px-3 py-1.5 text-xs"
                       onClick={handleDelete}
                     >
                       Confirm delete
                     </Button>
                     <Button
                       variant="ghost"
-                      className="px-3 py-1.5 text-xs"
+                      size="sm"
                       onClick={() => setConfirmingDelete(false)}
                     >
                       Cancel
@@ -701,7 +711,8 @@ export default function EditorialArticlePage() {
                 ) : (
                   <Button
                     variant="ghost"
-                    className="px-3 py-1.5 text-xs text-red-600 hover:bg-red-50"
+                    size="sm"
+                    className="text-red-600 hover:bg-red-50"
                     onClick={() => setConfirmingDelete(true)}
                   >
                     Delete post
@@ -746,7 +757,7 @@ export default function EditorialArticlePage() {
               </div>
             ) : null}
 
-            <article className="space-y-6 rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
+            <article className="space-y-6 rounded-xl border border-slate-200 bg-white p-8 shadow-xs">
               <header className="space-y-3 border-b border-slate-100 pb-6">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                   <span>{authorLabel}</span>

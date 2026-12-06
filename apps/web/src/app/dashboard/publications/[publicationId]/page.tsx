@@ -4,6 +4,7 @@ import {
   Alert,
   Badge,
   Button,
+  buttonClasses,
   Card,
   Input,
   Select
@@ -506,7 +507,7 @@ export default function PublicationWorkspacePage() {
           </Link>
           <Link
             href="/dashboard"
-            className="inline-flex items-center rounded-md bg-slate-100 px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-200"
+            className="inline-flex items-center rounded-md border border-transparent bg-slate-100 px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-200"
           >
             All publications
           </Link>
@@ -648,7 +649,10 @@ export default function PublicationWorkspacePage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
                       href={`/dashboard/publications/${publicationId}/articles/${article.id}`}
-                      className="inline-flex items-center rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                      className={buttonClasses({
+                        variant: "secondary",
+                        size: "xs"
+                      })}
                     >
                       Edit
                     </Link>
@@ -656,7 +660,10 @@ export default function PublicationWorkspacePage() {
                     {article.status === "published" ? (
                       <Link
                         href={`/p/${detail.publication.slug}/${article.slug}`}
-                        className="inline-flex items-center rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                        className={buttonClasses({
+                          variant: "secondary",
+                          size: "xs"
+                        })}
                       >
                         View
                       </Link>
@@ -665,7 +672,7 @@ export default function PublicationWorkspacePage() {
                     {canPublish && article.status !== "published" ? (
                       <Button
                         variant="primary"
-                        className="px-2.5 py-1 text-xs"
+                        size="xs"
                         onClick={() => handlePublish(article.id)}
                       >
                         Publish
@@ -675,7 +682,7 @@ export default function PublicationWorkspacePage() {
                     {canPublish && article.status === "published" ? (
                       <Button
                         variant="secondary"
-                        className="px-2.5 py-1 text-xs"
+                        size="xs"
                         onClick={() => handleUnpublish(article.id)}
                       >
                         Unpublish
@@ -685,7 +692,8 @@ export default function PublicationWorkspacePage() {
                     {canDelete ? (
                       <Button
                         variant="ghost"
-                        className="px-2.5 py-1 text-xs text-red-600 hover:bg-red-50"
+                        size="xs"
+                        className="text-red-600 hover:bg-red-50"
                         onClick={() => handleDeleteArticle(article.id)}
                       >
                         Delete
@@ -754,7 +762,8 @@ export default function PublicationWorkspacePage() {
                     </div>
                     <Button
                       variant="ghost"
-                      className="px-2 py-1 text-xs text-red-600 hover:bg-red-50"
+                      size="xs"
+                      className="text-red-600 hover:bg-red-50"
                       onClick={() => handleRemoveMember(member.userId)}
                     >
                       Remove
@@ -843,14 +852,15 @@ export default function PublicationWorkspacePage() {
                       <div className="flex items-center gap-2">
                         <Button
                           variant="secondary"
-                          className="px-2.5 py-1 text-xs"
+                          size="xs"
                           onClick={() => handleToggleTierActive(tier)}
                         >
                           {tier.isActive ? "Deactivate" : "Activate"}
                         </Button>
                         <Button
                           variant="ghost"
-                          className="px-2.5 py-1 text-xs text-red-600 hover:bg-red-50"
+                          size="xs"
+                          className="text-red-600 hover:bg-red-50"
                           onClick={() => handleDeleteTier(tier.id)}
                         >
                           Delete
@@ -908,7 +918,7 @@ export default function PublicationWorkspacePage() {
                     type="checkbox"
                     checked={tierGrantsPremium}
                     onChange={(e) => setTierGrantsPremium(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300"
+                    className="h-4 w-4 rounded-sm border-slate-300"
                   />
                   Grants access to members-only articles
                 </label>
@@ -1029,7 +1039,8 @@ export default function PublicationWorkspacePage() {
                       member.hasPremiumEntitlement) ? (
                       <Button
                         variant="ghost"
-                        className="px-2.5 py-1 text-xs text-red-600 hover:bg-red-50"
+                        size="xs"
+                        className="text-red-600 hover:bg-red-50"
                         onClick={() => handleRevokeReaderMembership(member.id)}
                       >
                         Revoke
