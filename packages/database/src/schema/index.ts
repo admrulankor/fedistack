@@ -199,7 +199,10 @@ export const publications = pgTable(
       .defaultNow()
   },
   (table) => [
-    uniqueIndex("publications_slug_unique_idx").on(table.slug),
+    uniqueIndex("publications_org_slug_unique_idx").on(
+      table.organizationId,
+      table.slug
+    ),
     index("publications_organization_id_idx").on(table.organizationId)
   ]
 );

@@ -285,7 +285,28 @@ export interface PublicPublicationArticleItem {
   authorName: string;
 }
 
+export interface PublicOrganizationDetail {
+  organization: {
+    id: string;
+    slug: string;
+    name: string;
+    createdAt: Date;
+  };
+  publications: Array<{
+    id: string;
+    slug: string;
+    name: string;
+    description: string | null;
+    createdAt: Date;
+  }>;
+}
+
 export interface PublicPublicationDetail {
+  organization: {
+    id: string;
+    slug: string;
+    name: string;
+  };
   publication: {
     id: string;
     slug: string;
@@ -297,6 +318,11 @@ export interface PublicPublicationDetail {
 }
 
 export interface PublicArticleDetail {
+  organization: {
+    id: string;
+    slug: string;
+    name: string;
+  };
   publication: {
     id: string;
     slug: string;
@@ -888,13 +914,18 @@ export class PublishingService {
     const [existingPub] = await this.db
       .select({ id: publications.id })
       .from(publications)
-      .where(eq(publications.slug, input.slug))
+      .where(
+        and(
+          eq(publications.organizationId, org.id),
+          eq(publications.slug, input.slug)
+        )
+      )
       .limit(1);
 
     if (existingPub) {
       throw new PublishingError(
         "CONFLICT",
-        "A publication with this slug already exists.",
+        "A publication with this slug already exists in this organization.",
         409
       );
     }
@@ -961,7 +992,7 @@ export class PublishingService {
       if (isPgUniqueViolation(err)) {
         throw new PublishingError(
           "CONFLICT",
-          "A publication with this slug already exists.",
+          "A publication with this slug already exists in this organization.",
           409
         );
       }
@@ -1150,19 +1181,36 @@ export class PublishingService {
     await authorizePublicationRole(this.db, actor, pubId, "admin");
     const input = parseInput(updatePublicationInputSchema, rawInput);
 
+    const [existingPub] = await this.db
+      .select({
+        id: publications.id,
+        organizationId: publications.organizationId
+      })
+      .from(publications)
+      .where(eq(publications.id, pubId))
+      .limit(1);
+
+    if (!existingPub) {
+      throw new PublishingError("NOT_FOUND", "Publication not found.", 404);
+    }
+
     if (input.slug !== undefined) {
       const [conflict] = await this.db
         .select({ id: publications.id })
         .from(publications)
         .where(
-          and(eq(publications.slug, input.slug), ne(publications.id, pubId))
+          and(
+            eq(publications.organizationId, existingPub.organizationId),
+            eq(publications.slug, input.slug),
+            ne(publications.id, pubId)
+          )
         )
         .limit(1);
 
       if (conflict) {
         throw new PublishingError(
           "CONFLICT",
-          "A publication with this slug already exists.",
+          "A publication with this slug already exists in this organization.",
           409
         );
       }
@@ -1215,7 +1263,7 @@ export class PublishingService {
       if (isPgUniqueViolation(err)) {
         throw new PublishingError(
           "CONFLICT",
-          "A publication with this slug already exists.",
+          "A publication with this slug already exists in this organization.",
           409
         );
       }
@@ -1918,21 +1966,81 @@ export class PublishingService {
     });
   }
 
+  public async getPublicOrganizationBySlug(
+    organizationSlug: string
+  ): Promise<PublicOrganizationDetail> {
+    const normalizedOrgSlug = organizationSlug.trim().toLowerCase();
+    if (!normalizedOrgSlug || normalizedOrgSlug.length > 120) {
+      throw new PublishingError("NOT_FOUND", "Organization not found.", 404);
+    }
+
+    const [org] = await this.db
+      .select()
+      .from(organizations)
+      .where(eq(organizations.slug, normalizedOrgSlug))
+      .limit(1);
+
+    if (!org) {
+      throw new PublishingError("NOT_FOUND", "Organization not found.", 404);
+    }
+
+    const pubRows = await this.db
+      .select()
+      .from(publications)
+      .where(eq(publications.organizationId, org.id))
+      .orderBy(desc(publications.createdAt));
+
+    return {
+      organization: {
+        id: org.id,
+        slug: org.slug,
+        name: org.name,
+        createdAt: org.createdAt
+      },
+      publications: pubRows.map((pub) => ({
+        id: pub.id,
+        slug: pub.slug,
+        name: pub.name,
+        description: pub.description,
+        createdAt: pub.createdAt
+      }))
+    };
+  }
+
   public async getPublicPublicationBySlug(
+    organizationSlug: string,
     publicationSlug: string
   ): Promise<PublicPublicationDetail> {
-    const normalizedSlug = publicationSlug.trim().toLowerCase();
-    if (!normalizedSlug || normalizedSlug.length > 120) {
+    const normalizedOrgSlug = organizationSlug.trim().toLowerCase();
+    const normalizedPubSlug = publicationSlug.trim().toLowerCase();
+    if (
+      !normalizedOrgSlug ||
+      normalizedOrgSlug.length > 120 ||
+      !normalizedPubSlug ||
+      normalizedPubSlug.length > 120
+    ) {
       throw new PublishingError("NOT_FOUND", "Publication not found.", 404);
     }
 
-    const [pub] = await this.db
-      .select()
+    const [match] = await this.db
+      .select({
+        pub: publications,
+        org: organizations
+      })
       .from(publications)
-      .where(eq(publications.slug, normalizedSlug))
+      .innerJoin(
+        organizations,
+        eq(publications.organizationId, organizations.id)
+      )
+      .where(
+        and(
+          eq(organizations.slug, normalizedOrgSlug),
+          eq(publications.slug, normalizedPubSlug)
+        )
+      )
       .limit(1);
 
-    if (!pub) {
+    if (!match) {
       throw new PublishingError("NOT_FOUND", "Publication not found.", 404);
     }
 
@@ -1946,19 +2054,24 @@ export class PublishingService {
       .innerJoin(users, eq(articles.authorUserId, users.id))
       .where(
         and(
-          eq(articles.publicationId, pub.id),
+          eq(articles.publicationId, match.pub.id),
           eq(articles.status, "published")
         )
       )
       .orderBy(desc(articles.publishedAt), desc(articles.createdAt));
 
     return {
+      organization: {
+        id: match.org.id,
+        slug: match.org.slug,
+        name: match.org.name
+      },
       publication: {
-        id: pub.id,
-        slug: pub.slug,
-        name: pub.name,
-        description: pub.description,
-        createdAt: pub.createdAt
+        id: match.pub.id,
+        slug: match.pub.slug,
+        name: match.pub.name,
+        description: match.pub.description,
+        createdAt: match.pub.createdAt
       },
       articles: rows.map((row) => ({
         id: row.article.id,
@@ -1977,14 +2090,18 @@ export class PublishingService {
   }
 
   public async getPublicArticleBySlug(
+    organizationSlug: string,
     publicationSlug: string,
     articleSlug: string,
     viewerUserId?: string | null
   ): Promise<PublicArticleDetail> {
+    const normalizedOrgSlug = organizationSlug.trim().toLowerCase();
     const normalizedPubSlug = publicationSlug.trim().toLowerCase();
     const normalizedArtSlug = articleSlug.trim().toLowerCase();
 
     if (
+      !normalizedOrgSlug ||
+      normalizedOrgSlug.length > 120 ||
       !normalizedPubSlug ||
       normalizedPubSlug.length > 120 ||
       !normalizedArtSlug ||
@@ -1993,13 +2110,25 @@ export class PublishingService {
       throw new PublishingError("NOT_FOUND", "Article not found.", 404);
     }
 
-    const [pub] = await this.db
-      .select()
+    const [match] = await this.db
+      .select({
+        pub: publications,
+        org: organizations
+      })
       .from(publications)
-      .where(eq(publications.slug, normalizedPubSlug))
+      .innerJoin(
+        organizations,
+        eq(publications.organizationId, organizations.id)
+      )
+      .where(
+        and(
+          eq(organizations.slug, normalizedOrgSlug),
+          eq(publications.slug, normalizedPubSlug)
+        )
+      )
       .limit(1);
 
-    if (!pub) {
+    if (!match) {
       throw new PublishingError("NOT_FOUND", "Publication not found.", 404);
     }
 
@@ -2013,7 +2142,7 @@ export class PublishingService {
       .innerJoin(users, eq(articles.authorUserId, users.id))
       .where(
         and(
-          eq(articles.publicationId, pub.id),
+          eq(articles.publicationId, match.pub.id),
           eq(articles.slug, normalizedArtSlug),
           eq(articles.status, "published")
         )
@@ -2028,7 +2157,7 @@ export class PublishingService {
     if (!isEntitled && viewerUserId) {
       isEntitled = await this.entitlementChecker.hasPublicationEntitlement({
         userId: viewerUserId,
-        publicationId: pub.id
+        publicationId: match.pub.id
       });
     }
 
@@ -2041,11 +2170,16 @@ export class PublishingService {
     const html = renderArticleDocumentToHtml(stripped.document);
 
     return {
+      organization: {
+        id: match.org.id,
+        slug: match.org.slug,
+        name: match.org.name
+      },
       publication: {
-        id: pub.id,
-        slug: pub.slug,
-        name: pub.name,
-        description: pub.description
+        id: match.pub.id,
+        slug: match.pub.slug,
+        name: match.pub.name,
+        description: match.pub.description
       },
       article: {
         id: row.article.id,

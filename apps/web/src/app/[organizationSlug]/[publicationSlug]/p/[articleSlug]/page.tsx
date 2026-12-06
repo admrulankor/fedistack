@@ -17,7 +17,12 @@ import {
 import { publicationPath } from "@/lib/routes";
 
 export default function PublicArticlePage() {
-  const params = useParams<{ publicationSlug: string; articleSlug: string }>();
+  const params = useParams<{
+    organizationSlug: string;
+    publicationSlug: string;
+    articleSlug: string;
+  }>();
+  const organizationSlug = params.organizationSlug;
   const publicationSlug = params.publicationSlug;
   const articleSlug = params.articleSlug;
 
@@ -34,14 +39,17 @@ export default function PublicArticlePage() {
 
   const loadArticleAndMembership = React.useCallback(async () => {
     const [articleData, session, memberStatus] = await Promise.all([
-      fetchPublicArticleApi(publicationSlug, articleSlug),
+      fetchPublicArticleApi(organizationSlug, publicationSlug, articleSlug),
       fetchCurrentSessionApi().catch(() => null),
-      fetchPublicPublicationMembershipApi(publicationSlug).catch(() => null)
+      fetchPublicPublicationMembershipApi(
+        organizationSlug,
+        publicationSlug
+      ).catch(() => null)
     ]);
     setData(articleData);
     setSessionData(session);
     setMembershipStatus(memberStatus);
-  }, [publicationSlug, articleSlug]);
+  }, [organizationSlug, publicationSlug, articleSlug]);
 
   React.useEffect(() => {
     let active = true;
@@ -74,6 +82,7 @@ export default function PublicArticlePage() {
     try {
       await joinPublicPublicationFreeApi(
         sessionData.csrfToken,
+        organizationSlug,
         publicationSlug
       );
       await loadArticleAndMembership();
@@ -107,7 +116,7 @@ export default function PublicArticlePage() {
             This post may have been unpublished or does not exist.
           </p>
           <Link
-            href={publicationPath(publicationSlug)}
+            href={publicationPath(organizationSlug, publicationSlug)}
             className="inline-flex items-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-900 hover:bg-slate-50"
           >
             Back to publication
@@ -127,7 +136,8 @@ export default function PublicArticlePage() {
     );
   }
 
-  const { publication, article } = data;
+  const { organization, publication, article } = data;
+  const pubUrl = publicationPath(organization.slug, publication.slug);
   const currentMembership = membershipStatus?.membership ?? null;
   const hasActiveMembership =
     currentMembership !== null &&
@@ -136,10 +146,7 @@ export default function PublicArticlePage() {
   return (
     <main className="mx-auto max-w-3xl space-y-8 px-6 py-12">
       <nav className="flex items-center justify-between text-sm text-slate-600">
-        <Link
-          href={publicationPath(publication.slug)}
-          className="font-semibold text-slate-900 hover:underline"
-        >
+        <Link href={pubUrl} className="font-semibold text-slate-900 hover:underline">
           &larr; {publication.name}
         </Link>
         {sessionData ? (
@@ -211,7 +218,7 @@ export default function PublicArticlePage() {
                     Sign in with Magic Link
                   </Link>
                   <Link
-                    href={publicationPath(publication.slug)}
+                    href={pubUrl}
                     className="inline-flex items-center rounded-md border border-amber-300 bg-white px-4 py-2.5 text-sm font-medium text-amber-950 hover:bg-amber-100"
                   >
                     Browse public posts
@@ -234,7 +241,7 @@ export default function PublicArticlePage() {
                     {isJoining ? "Joining..." : "Join for free"}
                   </Button>
                   <Link
-                    href={publicationPath(publication.slug)}
+                    href={pubUrl}
                     className="inline-flex items-center rounded-md border border-amber-300 bg-white px-4 py-2.5 text-sm font-medium text-amber-950 hover:bg-amber-100"
                   >
                     Browse public posts
@@ -251,7 +258,7 @@ export default function PublicArticlePage() {
                 </p>
                 <div className="flex flex-wrap items-center gap-3 pt-1">
                   <Link
-                    href={publicationPath(publication.slug)}
+                    href={pubUrl}
                     className="inline-flex items-center rounded-md border border-amber-300 bg-white px-4 py-2.5 text-sm font-medium text-amber-950 hover:bg-amber-100"
                   >
                     Browse public posts

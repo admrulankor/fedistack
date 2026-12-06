@@ -174,7 +174,34 @@ export type EditorialArticleDetail = z.infer<
   typeof editorialArticleDetailSchema
 >;
 
+export const publicOrganizationDetailSchema = z.object({
+  organization: z.object({
+    id: z.string().uuid(),
+    slug: z.string(),
+    name: z.string(),
+    createdAt: z.string()
+  }),
+  publications: z.array(
+    z.object({
+      id: z.string().uuid(),
+      slug: z.string(),
+      name: z.string(),
+      description: z.string().nullable(),
+      createdAt: z.string()
+    })
+  )
+});
+
+export type PublicOrganizationDetail = z.infer<
+  typeof publicOrganizationDetailSchema
+>;
+
 export const publicPublicationDetailSchema = z.object({
+  organization: z.object({
+    id: z.string().uuid(),
+    slug: z.string(),
+    name: z.string()
+  }),
   publication: z.object({
     id: z.string().uuid(),
     slug: z.string(),
@@ -201,6 +228,11 @@ export type PublicPublicationDetail = z.infer<
 >;
 
 export const publicArticleDetailSchema = z.object({
+  organization: z.object({
+    id: z.string().uuid(),
+    slug: z.string(),
+    name: z.string()
+  }),
   publication: z.object({
     id: z.string().uuid(),
     slug: z.string(),
@@ -312,6 +344,8 @@ export type ReaderMembershipStatusView = z.infer<
 export const readerMembershipListItemSchema = z.object({
   id: z.string().uuid(),
   publicationId: z.string().uuid(),
+  organizationSlug: z.string(),
+  organizationName: z.string(),
   publicationSlug: z.string(),
   publicationName: z.string(),
   tierId: z.string().uuid().nullable(),
@@ -783,22 +817,34 @@ export async function deleteEditorialArticleApi(
   );
 }
 
+export async function fetchPublicOrganizationApi(
+  organizationSlug: string
+): Promise<PublicOrganizationDetail> {
+  return requestJson(
+    `/api/v1/public/organizations/${encodeURIComponent(organizationSlug)}`,
+    publicOrganizationDetailSchema,
+    { fallbackError: "Organization not found." }
+  );
+}
+
 export async function fetchPublicPublicationApi(
+  organizationSlug: string,
   publicationSlug: string
 ): Promise<PublicPublicationDetail> {
   return requestJson(
-    `/api/v1/public/publications/${encodeURIComponent(publicationSlug)}`,
+    `/api/v1/public/organizations/${encodeURIComponent(organizationSlug)}/publications/${encodeURIComponent(publicationSlug)}`,
     publicPublicationDetailSchema,
     { fallbackError: "Publication not found." }
   );
 }
 
 export async function fetchPublicArticleApi(
+  organizationSlug: string,
   publicationSlug: string,
   articleSlug: string
 ): Promise<PublicArticleDetail> {
   return requestJson(
-    `/api/v1/public/publications/${encodeURIComponent(publicationSlug)}/articles/${encodeURIComponent(articleSlug)}`,
+    `/api/v1/public/organizations/${encodeURIComponent(organizationSlug)}/publications/${encodeURIComponent(publicationSlug)}/articles/${encodeURIComponent(articleSlug)}`,
     publicArticleDetailSchema,
     { fallbackError: "Article not found." }
   );
@@ -994,10 +1040,11 @@ export async function listReaderMembershipsApi(): Promise<
 }
 
 export async function fetchPublicPublicationTiersApi(
+  organizationSlug: string,
   publicationSlug: string
 ): Promise<MembershipTier[]> {
   const data = await requestJson(
-    `/api/v1/public/publications/${encodeURIComponent(publicationSlug)}/tiers`,
+    `/api/v1/public/organizations/${encodeURIComponent(organizationSlug)}/publications/${encodeURIComponent(publicationSlug)}/tiers`,
     z.object({ tiers: z.array(membershipTierSchema) }),
     { fallbackError: "Failed to load publication tiers." }
   );
@@ -1005,10 +1052,11 @@ export async function fetchPublicPublicationTiersApi(
 }
 
 export async function fetchPublicPublicationMembershipApi(
+  organizationSlug: string,
   publicationSlug: string
 ): Promise<ReaderMembershipStatusView> {
   return requestJson(
-    `/api/v1/public/publications/${encodeURIComponent(publicationSlug)}/membership`,
+    `/api/v1/public/organizations/${encodeURIComponent(organizationSlug)}/publications/${encodeURIComponent(publicationSlug)}/membership`,
     readerMembershipStatusViewSchema,
     { fallbackError: "Failed to load membership status." }
   );
@@ -1016,10 +1064,11 @@ export async function fetchPublicPublicationMembershipApi(
 
 export async function joinPublicPublicationFreeApi(
   csrfToken: string,
+  organizationSlug: string,
   publicationSlug: string
 ): Promise<ReaderMembershipStatusView> {
   return requestJson(
-    `/api/v1/public/publications/${encodeURIComponent(publicationSlug)}/membership/join`,
+    `/api/v1/public/organizations/${encodeURIComponent(organizationSlug)}/publications/${encodeURIComponent(publicationSlug)}/membership/join`,
     readerMembershipStatusViewSchema,
     {
       method: "POST",
@@ -1031,10 +1080,11 @@ export async function joinPublicPublicationFreeApi(
 
 export async function cancelPublicPublicationMembershipApi(
   csrfToken: string,
+  organizationSlug: string,
   publicationSlug: string
 ): Promise<ReaderMembershipStatusView> {
   return requestJson(
-    `/api/v1/public/publications/${encodeURIComponent(publicationSlug)}/membership/cancel`,
+    `/api/v1/public/organizations/${encodeURIComponent(organizationSlug)}/publications/${encodeURIComponent(publicationSlug)}/membership/cancel`,
     readerMembershipStatusViewSchema,
     {
       method: "POST",

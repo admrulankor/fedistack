@@ -11,6 +11,7 @@ import {
   type Database,
   type MembershipTierRecord,
   membershipTiers,
+  organizations,
   publications,
   readerMemberships,
   users
@@ -199,6 +200,8 @@ export interface ReaderMembershipStatusView {
 export interface ReaderMembershipListItem {
   id: string;
   publicationId: string;
+  organizationSlug: string;
+  organizationName: string;
   publicationSlug: string;
   publicationName: string;
   tierId: string | null;
@@ -637,23 +640,55 @@ export class MembershipService {
     });
   }
 
-  public async listPublicPublicationTiers(
+  private async resolvePublicPublicationBySlugs(
+    organizationSlug: string,
     publicationSlug: string
-  ): Promise<MembershipTierView[]> {
-    const normalizedSlug = publicationSlug.trim().toLowerCase();
-    if (!normalizedSlug || normalizedSlug.length > 120) {
+  ): Promise<{ id: string; slug: string; organizationSlug: string }> {
+    const normalizedOrgSlug = organizationSlug.trim().toLowerCase();
+    const normalizedPubSlug = publicationSlug.trim().toLowerCase();
+    if (
+      !normalizedOrgSlug ||
+      normalizedOrgSlug.length > 120 ||
+      !normalizedPubSlug ||
+      normalizedPubSlug.length > 120
+    ) {
       throw new MembershipError("NOT_FOUND", "Publication not found.", 404);
     }
 
-    const [pub] = await this.db
-      .select({ id: publications.id })
+    const [match] = await this.db
+      .select({
+        id: publications.id,
+        slug: publications.slug,
+        organizationSlug: organizations.slug
+      })
       .from(publications)
-      .where(eq(publications.slug, normalizedSlug))
+      .innerJoin(
+        organizations,
+        eq(publications.organizationId, organizations.id)
+      )
+      .where(
+        and(
+          eq(organizations.slug, normalizedOrgSlug),
+          eq(publications.slug, normalizedPubSlug)
+        )
+      )
       .limit(1);
 
-    if (!pub) {
+    if (!match) {
       throw new MembershipError("NOT_FOUND", "Publication not found.", 404);
     }
+
+    return match;
+  }
+
+  public async listPublicPublicationTiers(
+    organizationSlug: string,
+    publicationSlug: string
+  ): Promise<MembershipTierView[]> {
+    const pub = await this.resolvePublicPublicationBySlugs(
+      organizationSlug,
+      publicationSlug
+    );
 
     const rows = await this.db
       .select()
@@ -1262,23 +1297,14 @@ export class MembershipService {
 
   public async joinPublicationFree(
     actor: AuthenticatedActor,
+    organizationSlug: string,
     publicationSlug: string,
     ipAddress?: string
   ): Promise<ReaderMembershipStatusView> {
-    const normalizedSlug = publicationSlug.trim().toLowerCase();
-    if (!normalizedSlug || normalizedSlug.length > 120) {
-      throw new MembershipError("NOT_FOUND", "Publication not found.", 404);
-    }
-
-    const [pub] = await this.db
-      .select()
-      .from(publications)
-      .where(eq(publications.slug, normalizedSlug))
-      .limit(1);
-
-    if (!pub) {
-      throw new MembershipError("NOT_FOUND", "Publication not found.", 404);
-    }
+    const pub = await this.resolvePublicPublicationBySlugs(
+      organizationSlug,
+      publicationSlug
+    );
 
     const now = new Date();
 
@@ -1411,28 +1437,23 @@ export class MembershipService {
       userId: actor.id
     });
 
-    return this.getReaderMembershipForPublication(pub.slug, actor.id);
+    return this.getReaderMembershipForPublication(
+      pub.organizationSlug,
+      pub.slug,
+      actor.id
+    );
   }
 
   public async cancelReaderMembership(
     actor: AuthenticatedActor,
+    organizationSlug: string,
     publicationSlug: string,
     ipAddress?: string
   ): Promise<ReaderMembershipStatusView> {
-    const normalizedSlug = publicationSlug.trim().toLowerCase();
-    if (!normalizedSlug || normalizedSlug.length > 120) {
-      throw new MembershipError("NOT_FOUND", "Publication not found.", 404);
-    }
-
-    const [pub] = await this.db
-      .select()
-      .from(publications)
-      .where(eq(publications.slug, normalizedSlug))
-      .limit(1);
-
-    if (!pub) {
-      throw new MembershipError("NOT_FOUND", "Publication not found.", 404);
-    }
+    const pub = await this.resolvePublicPublicationBySlugs(
+      organizationSlug,
+      publicationSlug
+    );
 
     const now = new Date();
 
@@ -1511,27 +1532,22 @@ export class MembershipService {
       userId: actor.id
     });
 
-    return this.getReaderMembershipForPublication(pub.slug, actor.id);
+    return this.getReaderMembershipForPublication(
+      pub.organizationSlug,
+      pub.slug,
+      actor.id
+    );
   }
 
   public async getReaderMembershipForPublication(
+    organizationSlug: string,
     publicationSlug: string,
     viewerUserId?: string | null
   ): Promise<ReaderMembershipStatusView> {
-    const normalizedSlug = publicationSlug.trim().toLowerCase();
-    if (!normalizedSlug || normalizedSlug.length > 120) {
-      throw new MembershipError("NOT_FOUND", "Publication not found.", 404);
-    }
-
-    const [pub] = await this.db
-      .select({ id: publications.id })
-      .from(publications)
-      .where(eq(publications.slug, normalizedSlug))
-      .limit(1);
-
-    if (!pub) {
-      throw new MembershipError("NOT_FOUND", "Publication not found.", 404);
-    }
+    const pub = await this.resolvePublicPublicationBySlugs(
+      organizationSlug,
+      publicationSlug
+    );
 
     if (!viewerUserId) {
       return {
@@ -1597,6 +1613,8 @@ export class MembershipService {
     const rows = await this.db
       .select({
         membership: readerMemberships,
+        organizationSlug: organizations.slug,
+        organizationName: organizations.name,
         publicationSlug: publications.slug,
         publicationName: publications.name,
         tierName: membershipTiers.name
@@ -1605,6 +1623,10 @@ export class MembershipService {
       .innerJoin(
         publications,
         eq(readerMemberships.publicationId, publications.id)
+      )
+      .innerJoin(
+        organizations,
+        eq(publications.organizationId, organizations.id)
       )
       .leftJoin(
         membershipTiers,
@@ -1656,6 +1678,8 @@ export class MembershipService {
       return {
         id: row.membership.id,
         publicationId: row.membership.publicationId,
+        organizationSlug: row.organizationSlug,
+        organizationName: row.organizationName,
         publicationSlug: row.publicationSlug,
         publicationName: row.publicationName,
         tierId: row.membership.tierId,

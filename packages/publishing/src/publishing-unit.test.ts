@@ -134,9 +134,11 @@ describe("packages/publishing unit suite", () => {
 
     it("rejects dangerous link href schemes and protocol-relative URLs", () => {
       expect(isSafeLinkHref("https://fedistack.org/about")).toBe(true);
-      expect(isSafeLinkHref("http://localhost:3000/pub/p/article")).toBe(true);
+      expect(isSafeLinkHref("http://localhost:3000/org/pub/p/article")).toBe(
+        true
+      );
       expect(isSafeLinkHref("mailto:editor@fedistack.org")).toBe(true);
-      expect(isSafeLinkHref("/my-pub/p/hello-world")).toBe(true);
+      expect(isSafeLinkHref("/acme/my-pub/p/hello-world")).toBe(true);
       expect(isSafeLinkHref("#section-1")).toBe(true);
 
       const dangerousUrls = [

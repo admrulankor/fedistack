@@ -32,7 +32,7 @@ import {
   updateOrganizationApi,
   upsertOrganizationMemberApi
 } from "@/lib/api-client";
-import { publicationPath } from "@/lib/routes";
+import { organizationPath, publicationPath } from "@/lib/routes";
 
 function suggestSlug(value: string): string {
   return value
@@ -315,13 +315,17 @@ export default function DashboardPage() {
     }
   }
 
-  async function handleCancelReaderMembership(publicationSlug: string) {
+  async function handleCancelReaderMembership(
+    organizationSlug: string,
+    publicationSlug: string
+  ) {
     if (!sessionData) return;
     setErrorMessage(null);
     setStatusMessage(null);
     try {
       await cancelPublicPublicationMembershipApi(
         sessionData.csrfToken,
+        organizationSlug,
         publicationSlug
       );
       await loadWorkspaceData();
@@ -358,6 +362,8 @@ export default function DashboardPage() {
   const adminOrganizations = organizations.filter(
     (org) => org.role === "owner" || org.role === "admin"
   );
+  const selectedCreateOrgSlug =
+    adminOrganizations.find((org) => org.id === pubOrgId)?.slug ?? "<org-slug>";
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-6 py-10">
@@ -444,7 +450,7 @@ export default function DashboardPage() {
                 setOrgSlugEdited(true);
                 setOrgSlug(e.target.value);
               }}
-              helperText="Lowercase letters, numbers, and hyphens only."
+              helperText="Public URL path: /<slug>"
             />
             <Button type="submit" isLoading={isCreatingOrg}>
               {isCreatingOrg ? "Creating..." : "Create organization"}
@@ -503,7 +509,7 @@ export default function DashboardPage() {
                   setPubSlugEdited(true);
                   setPubSlug(e.target.value);
                 }}
-                helperText="Public URL path: /<slug>"
+                helperText={`Public URL path: /${selectedCreateOrgSlug}/<slug>`}
               />
               <Input
                 label="Description"
@@ -548,7 +554,7 @@ export default function DashboardPage() {
                   </div>
                   <p className="text-xs text-slate-500">
                     Organization: {pub.organizationName} &middot; Slug:{" "}
-                    <code>{publicationPath(pub.slug)}</code>
+                    <code>{publicationPath(pub.organizationSlug, pub.slug)}</code>
                   </p>
                   {pub.description ? (
                     <p className="text-sm text-slate-600">{pub.description}</p>
@@ -557,7 +563,7 @@ export default function DashboardPage() {
 
                 <div className="flex items-center gap-2">
                   <Link
-                    href={publicationPath(pub.slug)}
+                    href={publicationPath(pub.organizationSlug, pub.slug)}
                     className={buttonClasses({
                       variant: "secondary",
                       size: "sm"
@@ -600,7 +606,10 @@ export default function DashboardPage() {
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
-                      href={publicationPath(item.publicationSlug)}
+                      href={publicationPath(
+                        item.organizationSlug,
+                        item.publicationSlug
+                      )}
                       className="font-semibold text-slate-900 hover:underline"
                     >
                       {item.publicationName}
@@ -632,7 +641,10 @@ export default function DashboardPage() {
 
                 <div className="flex items-center gap-2">
                   <Link
-                    href={publicationPath(item.publicationSlug)}
+                    href={publicationPath(
+                      item.organizationSlug,
+                      item.publicationSlug
+                    )}
                     className={buttonClasses({
                       variant: "secondary",
                       size: "sm"
@@ -646,7 +658,10 @@ export default function DashboardPage() {
                       size="sm"
                       className="text-red-600 hover:bg-red-50"
                       onClick={() =>
-                        handleCancelReaderMembership(item.publicationSlug)
+                        handleCancelReaderMembership(
+                          item.organizationSlug,
+                          item.publicationSlug
+                        )
                       }
                     >
                       Cancel
@@ -685,18 +700,29 @@ export default function DashboardPage() {
                     </Badge>
                   </div>
                   <p className="text-xs text-slate-500">
-                    Slug: <code>{org.slug}</code> &middot;{" "}
+                    Slug: <code>{organizationPath(org.slug)}</code> &middot;{" "}
                     {org.publicationCount} publication(s)
                   </p>
                 </div>
 
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => handleOpenOrganization(org.id)}
-                >
-                  Manage organization
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Link
+                    href={organizationPath(org.slug)}
+                    className={buttonClasses({
+                      variant: "secondary",
+                      size: "sm"
+                    })}
+                  >
+                    Public page
+                  </Link>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => handleOpenOrganization(org.id)}
+                  >
+                    Manage organization
+                  </Button>
+                </div>
               </div>
             ))}
           </div>

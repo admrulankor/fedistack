@@ -7,20 +7,6 @@ const BUN_OR_PNPM_MODULE_PATTERN =
 const nextConfig: NextConfig = {
   transpilePackages: ["@fedistack/ui"],
   reactStrictMode: true,
-  async redirects() {
-    return [
-      {
-        source: "/p/:publicationSlug/:articleSlug",
-        destination: "/:publicationSlug/p/:articleSlug",
-        permanent: true
-      },
-      {
-        source: "/p/:publicationSlug",
-        destination: "/:publicationSlug",
-        permanent: true
-      }
-    ];
-  },
   webpack(config, { dev, isServer }) {
     if (
       dev &&

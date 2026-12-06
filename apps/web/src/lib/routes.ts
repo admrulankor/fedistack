@@ -1,10 +1,18 @@
-export function publicationPath(publicationSlug: string): string {
-  return `/${publicationSlug}`;
+export function organizationPath(organizationSlug: string): string {
+  return `/${organizationSlug}`;
+}
+
+export function publicationPath(
+  organizationSlug: string,
+  publicationSlug: string
+): string {
+  return `/${organizationSlug}/${publicationSlug}`;
 }
 
 export function articlePath(
+  organizationSlug: string,
   publicationSlug: string,
   articleSlug: string
 ): string {
-  return `/${publicationSlug}/p/${articleSlug}`;
+  return `/${organizationSlug}/${publicationSlug}/p/${articleSlug}`;
 }

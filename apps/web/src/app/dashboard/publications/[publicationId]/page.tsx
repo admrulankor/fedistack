@@ -501,7 +501,10 @@ export default function PublicationWorkspacePage() {
 
         <div className="flex items-center gap-2">
           <Link
-            href={publicationPath(detail.publication.slug)}
+            href={publicationPath(
+              detail.organization.slug,
+              detail.publication.slug
+            )}
             className="inline-flex items-center rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 hover:bg-slate-50"
           >
             View public publication
@@ -642,7 +645,11 @@ export default function PublicationWorkspacePage() {
                     </div>
                     <p className="text-xs text-slate-500">
                       <code>
-                        {articlePath(detail.publication.slug, article.slug)}
+                        {articlePath(
+                          detail.organization.slug,
+                          detail.publication.slug,
+                          article.slug
+                        )}
                       </code>{" "}
                       &middot; Author: {article.authorEmail} &middot; Updated{" "}
                       {new Date(article.updatedAt).toLocaleString()}
@@ -662,7 +669,11 @@ export default function PublicationWorkspacePage() {
 
                     {article.status === "published" ? (
                       <Link
-                        href={articlePath(detail.publication.slug, article.slug)}
+                        href={articlePath(
+                          detail.organization.slug,
+                          detail.publication.slug,
+                          article.slug
+                        )}
                         className={buttonClasses({
                           variant: "secondary",
                           size: "xs"
@@ -728,7 +739,7 @@ export default function PublicationWorkspacePage() {
                 value={pubSlug}
                 onChange={(e) => setPubSlug(e.target.value)}
                 required
-                helperText="Public URL path: /<slug>"
+                helperText={`Public URL path: /${detail.organization.slug}/<slug>`}
               />
               <Input
                 label="Description"

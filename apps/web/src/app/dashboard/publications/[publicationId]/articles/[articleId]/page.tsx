@@ -574,7 +574,11 @@ export default function EditorialArticlePage() {
 
             {article.status === "published" ? (
               <Link
-                href={articlePath(pubDetail.publication.slug, article.slug)}
+                href={articlePath(
+                  pubDetail.organization.slug,
+                  pubDetail.publication.slug,
+                  article.slug
+                )}
                 className={buttonClasses({
                   variant: "secondary",
                   size: "sm",
@@ -656,6 +660,7 @@ export default function EditorialArticlePage() {
                 value={slug}
                 onChange={(e) => setSlug(e.target.value)}
                 helperText={articlePath(
+                  pubDetail.organization.slug,
                   pubDetail.publication.slug,
                   slug || "..."
                 )}
@@ -838,7 +843,12 @@ export default function EditorialArticlePage() {
                   {visibility === "members_only" ? "Members only" : "Public"}
                 </button>
                 <span className="text-slate-400">
-                  &middot; {articlePath(pubDetail.publication.slug, slug || "...")}
+                  &middot;{" "}
+                  {articlePath(
+                    pubDetail.organization.slug,
+                    pubDetail.publication.slug,
+                    slug || "..."
+                  )}
                 </span>
               </div>
             </div>

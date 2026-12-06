@@ -108,7 +108,12 @@ async function createOrgAndPublication(
   owner: { sessionToken: string; csrfToken: string },
   orgSlug: string,
   pubSlug: string
-): Promise<{ orgId: string; pubId: string; pubSlug: string }> {
+): Promise<{
+  orgId: string;
+  orgSlug: string;
+  pubId: string;
+  pubSlug: string;
+}> {
   const orgRes = await app.request("/api/v1/organizations", {
     method: "POST",
     headers: {
@@ -120,7 +125,7 @@ async function createOrgAndPublication(
   });
   expect(orgRes.status).toBe(201);
   const { organization } = (await orgRes.json()) as {
-    organization: { id: string };
+    organization: { id: string; slug: string };
   };
 
   const pubRes = await app.request("/api/v1/publications", {
@@ -141,7 +146,12 @@ async function createOrgAndPublication(
     publication: { id: string; slug: string };
   };
 
-  return { orgId: organization.id, pubId: publication.id, pubSlug: publication.slug };
+  return {
+    orgId: organization.id,
+    orgSlug: organization.slug,
+    pubId: publication.id,
+    pubSlug: publication.slug
+  };
 }
 
 describe("Reader memberships, tiers, entitlements, privacy & paywall integration", () => {
@@ -456,7 +466,7 @@ describe("Reader memberships, tiers, entitlements, privacy & paywall integration
 
     // Before joining: locked
     const beforeJoinArticleRes = await app.request(
-      `/api/v1/public/publications/${pubA.pubSlug}/articles/community-post`,
+      `/api/v1/public/organizations/${pubA.orgSlug}/publications/${pubA.pubSlug}/articles/community-post`,
       {
         method: "GET",
         headers: { Cookie: `fedistack_session=${reader.sessionToken}` }
@@ -475,7 +485,7 @@ describe("Reader memberships, tiers, entitlements, privacy & paywall integration
     expect(
       (
         await app.request(
-          `/api/v1/public/publications/${pubA.pubSlug}/membership/join`,
+          `/api/v1/public/organizations/${pubA.orgSlug}/publications/${pubA.pubSlug}/membership/join`,
           {
             method: "POST",
             headers: { Cookie: `fedistack_session=${reader.sessionToken}` }
@@ -486,7 +496,7 @@ describe("Reader memberships, tiers, entitlements, privacy & paywall integration
 
     // Reader joins Pub A for free
     const joinRes = await app.request(
-      `/api/v1/public/publications/${pubA.pubSlug}/membership/join`,
+      `/api/v1/public/organizations/${pubA.orgSlug}/publications/${pubA.pubSlug}/membership/join`,
       {
         method: "POST",
         headers: {
@@ -506,7 +516,7 @@ describe("Reader memberships, tiers, entitlements, privacy & paywall integration
 
     // After joining: unlocks article!
     const afterJoinArticleRes = await app.request(
-      `/api/v1/public/publications/${pubA.pubSlug}/articles/community-post`,
+      `/api/v1/public/organizations/${pubA.orgSlug}/publications/${pubA.pubSlug}/articles/community-post`,
       {
         method: "GET",
         headers: { Cookie: `fedistack_session=${reader.sessionToken}` }
@@ -526,9 +536,14 @@ describe("Reader memberships, tiers, entitlements, privacy & paywall integration
     });
     expect(mySubsRes.status).toBe(200);
     const mySubsJson = (await mySubsRes.json()) as {
-      memberships: Array<{ publicationSlug: string; hasPremiumEntitlement: boolean }>;
+      memberships: Array<{
+        organizationSlug: string;
+        publicationSlug: string;
+        hasPremiumEntitlement: boolean;
+      }>;
     };
     expect(mySubsJson.memberships).toHaveLength(1);
+    expect(mySubsJson.memberships[0]?.organizationSlug).toBe(pubA.orgSlug);
     expect(mySubsJson.memberships[0]?.publicationSlug).toBe(pubA.pubSlug);
     expect(mySubsJson.memberships[0]?.hasPremiumEntitlement).toBe(true);
 
@@ -570,14 +585,14 @@ describe("Reader memberships, tiers, entitlements, privacy & paywall integration
 
     // - Public routes never leak reader email
     const publicPubRes = await app.request(
-      `/api/v1/public/publications/${pubA.pubSlug}`,
+      `/api/v1/public/organizations/${pubA.orgSlug}/publications/${pubA.pubSlug}`,
       { method: "GET" }
     );
     expect(await publicPubRes.text()).not.toContain("reader@privacy.test");
 
     // Reader cancels free membership -> access revoked immediately
     const cancelRes = await app.request(
-      `/api/v1/public/publications/${pubA.pubSlug}/membership/cancel`,
+      `/api/v1/public/organizations/${pubA.orgSlug}/publications/${pubA.pubSlug}/membership/cancel`,
       {
         method: "POST",
         headers: {
@@ -595,7 +610,7 @@ describe("Reader memberships, tiers, entitlements, privacy & paywall integration
     expect(cancelJson.hasPremiumEntitlement).toBe(false);
 
     const afterCancelArticleRes = await app.request(
-      `/api/v1/public/publications/${pubA.pubSlug}/articles/community-post`,
+      `/api/v1/public/organizations/${pubA.orgSlug}/publications/${pubA.pubSlug}/articles/community-post`,
       {
         method: "GET",
         headers: { Cookie: `fedistack_session=${reader.sessionToken}` }
@@ -662,7 +677,7 @@ describe("Reader memberships, tiers, entitlements, privacy & paywall integration
 
     // Unentitled reader sees teaser only
     const lockedRes = await app.request(
-      `/api/v1/public/publications/${pub.pubSlug}/articles/deep-dive`,
+      `/api/v1/public/organizations/${pub.orgSlug}/publications/${pub.pubSlug}/articles/deep-dive`,
       {
         method: "GET",
         headers: { Cookie: `fedistack_session=${reader.sessionToken}` }
@@ -703,7 +718,7 @@ describe("Reader memberships, tiers, entitlements, privacy & paywall integration
 
     // Public membership status endpoint never leaks internal notes
     const readerStatusRes = await app.request(
-      `/api/v1/public/publications/${pub.pubSlug}/membership`,
+      `/api/v1/public/organizations/${pub.orgSlug}/publications/${pub.pubSlug}/membership`,
       {
         method: "GET",
         headers: { Cookie: `fedistack_session=${reader.sessionToken}` }
@@ -715,7 +730,7 @@ describe("Reader memberships, tiers, entitlements, privacy & paywall integration
 
     // Reader immediately unlocks full article HTML
     const unlockedRes = await app.request(
-      `/api/v1/public/publications/${pub.pubSlug}/articles/deep-dive`,
+      `/api/v1/public/organizations/${pub.orgSlug}/publications/${pub.pubSlug}/articles/deep-dive`,
       {
         method: "GET",
         headers: { Cookie: `fedistack_session=${reader.sessionToken}` }
@@ -730,7 +745,7 @@ describe("Reader memberships, tiers, entitlements, privacy & paywall integration
 
     // Self-joining free while holding active complimentary access -> 409 CONFLICT
     const downgradeAttemptRes = await app.request(
-      `/api/v1/public/publications/${pub.pubSlug}/membership/join`,
+      `/api/v1/public/organizations/${pub.orgSlug}/publications/${pub.pubSlug}/membership/join`,
       {
         method: "POST",
         headers: {
@@ -743,7 +758,7 @@ describe("Reader memberships, tiers, entitlements, privacy & paywall integration
 
     // Reader self-canceling complimentary membership keeps time-bounded entitlement until expiresAt
     const selfCancelRes = await app.request(
-      `/api/v1/public/publications/${pub.pubSlug}/membership/cancel`,
+      `/api/v1/public/organizations/${pub.orgSlug}/publications/${pub.pubSlug}/membership/cancel`,
       {
         method: "POST",
         headers: {
@@ -754,7 +769,7 @@ describe("Reader memberships, tiers, entitlements, privacy & paywall integration
     );
     expect(selfCancelRes.status).toBe(200);
     const stillEntitledRes = await app.request(
-      `/api/v1/public/publications/${pub.pubSlug}/articles/deep-dive`,
+      `/api/v1/public/organizations/${pub.orgSlug}/publications/${pub.pubSlug}/articles/deep-dive`,
       {
         method: "GET",
         headers: { Cookie: `fedistack_session=${reader.sessionToken}` }
@@ -779,7 +794,7 @@ describe("Reader memberships, tiers, entitlements, privacy & paywall integration
     expect(revokeRes.status).toBe(200);
 
     const relockedRes = await app.request(
-      `/api/v1/public/publications/${pub.pubSlug}/articles/deep-dive`,
+      `/api/v1/public/organizations/${pub.orgSlug}/publications/${pub.pubSlug}/articles/deep-dive`,
       {
         method: "GET",
         headers: { Cookie: `fedistack_session=${reader.sessionToken}` }

@@ -17,10 +17,14 @@ import {
   type ReaderMembershipStatusView,
   type SessionPayload
 } from "@/lib/api-client";
-import { articlePath, publicationPath } from "@/lib/routes";
+import { articlePath, organizationPath, publicationPath } from "@/lib/routes";
 
 export default function PublicPublicationPage() {
-  const params = useParams<{ publicationSlug: string }>();
+  const params = useParams<{
+    organizationSlug: string;
+    publicationSlug: string;
+  }>();
+  const organizationSlug = params.organizationSlug;
   const publicationSlug = params.publicationSlug;
 
   const [data, setData] = React.useState<PublicPublicationDetail | null>(null);
@@ -41,9 +45,14 @@ export default function PublicPublicationPage() {
   React.useEffect(() => {
     let active = true;
     Promise.all([
-      fetchPublicPublicationApi(publicationSlug),
-      fetchPublicPublicationTiersApi(publicationSlug).catch(() => []),
-      fetchPublicPublicationMembershipApi(publicationSlug).catch(() => null),
+      fetchPublicPublicationApi(organizationSlug, publicationSlug),
+      fetchPublicPublicationTiersApi(organizationSlug, publicationSlug).catch(
+        () => []
+      ),
+      fetchPublicPublicationMembershipApi(
+        organizationSlug,
+        publicationSlug
+      ).catch(() => null),
       fetchCurrentSessionApi().catch(() => null)
     ])
       .then(([pubData, tierRows, memberStatus, session]) => {
@@ -69,7 +78,7 @@ export default function PublicPublicationPage() {
     return () => {
       active = false;
     };
-  }, [publicationSlug]);
+  }, [organizationSlug, publicationSlug]);
 
   async function handleJoinFree() {
     if (!sessionData) return;
@@ -79,6 +88,7 @@ export default function PublicPublicationPage() {
     try {
       const updated = await joinPublicPublicationFreeApi(
         sessionData.csrfToken,
+        organizationSlug,
         publicationSlug
       );
       setMembershipStatus(updated);
@@ -100,6 +110,7 @@ export default function PublicPublicationPage() {
     try {
       const updated = await cancelPublicPublicationMembershipApi(
         sessionData.csrfToken,
+        organizationSlug,
         publicationSlug
       );
       setMembershipStatus(updated);
@@ -131,7 +142,8 @@ export default function PublicPublicationPage() {
             Publication not found
           </h1>
           <p className="text-sm text-slate-600">
-            No publication exists at <code>{publicationPath(publicationSlug)}</code>.
+            No publication exists at{" "}
+            <code>{publicationPath(organizationSlug, publicationSlug)}</code>.
           </p>
           <Link
             href="/"
@@ -163,9 +175,18 @@ export default function PublicPublicationPage() {
     <main className="mx-auto max-w-3xl space-y-8 px-6 py-12">
       <header className="space-y-3 border-b border-slate-200 pb-6">
         <div className="flex items-center justify-between text-xs text-slate-500">
-          <Link href="/" className="hover:underline">
-            Fedistack
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link href="/" className="hover:underline">
+              Fedistack
+            </Link>
+            <span>/</span>
+            <Link
+              href={organizationPath(data.organization.slug)}
+              className="hover:underline"
+            >
+              {data.organization.name}
+            </Link>
+          </div>
           <Link href="/dashboard" className="hover:underline">
             Publisher workspace
           </Link>
@@ -306,7 +327,11 @@ export default function PublicPublicationPage() {
 
               <h2 className="text-xl font-bold text-slate-900">
                 <Link
-                  href={articlePath(data.publication.slug, article.slug)}
+                  href={articlePath(
+                    data.organization.slug,
+                    data.publication.slug,
+                    article.slug
+                  )}
                   className="hover:underline"
                 >
                   {article.title}

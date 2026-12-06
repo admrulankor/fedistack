@@ -711,6 +711,54 @@ describe("Publishing module, multi-tenant isolation, editorial lifecycle & paywa
         })
       ).status
     ).toBe(403);
+
+    // Organization-scoped publication slug uniqueness:
+    // - Same publication slug across two different organizations succeeds
+    const sharedSlugOrgARes = await app.request("/api/v1/publications", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: `fedistack_session=${ownerA.sessionToken}`,
+        "X-CSRF-Token": ownerA.csrfToken
+      },
+      body: JSON.stringify({
+        organizationId: orgA.id,
+        name: "Shared Dispatch A",
+        slug: "shared-pub"
+      })
+    });
+    expect(sharedSlugOrgARes.status).toBe(201);
+
+    const sharedSlugOrgBRes = await app.request("/api/v1/publications", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: `fedistack_session=${ownerB.sessionToken}`,
+        "X-CSRF-Token": ownerB.csrfToken
+      },
+      body: JSON.stringify({
+        organizationId: orgB.id,
+        name: "Shared Dispatch B",
+        slug: "shared-pub"
+      })
+    });
+    expect(sharedSlugOrgBRes.status).toBe(201);
+
+    // - Duplicate publication slug within the same organization returns 409 CONFLICT
+    const dupSameOrgRes = await app.request("/api/v1/publications", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: `fedistack_session=${ownerA.sessionToken}`,
+        "X-CSRF-Token": ownerA.csrfToken
+      },
+      body: JSON.stringify({
+        organizationId: orgA.id,
+        name: "Duplicate Dispatch A",
+        slug: "shared-pub"
+      })
+    });
+    expect(dupSameOrgRes.status).toBe(409);
   });
 
   it("enforces draft privacy and strips restricted nodes server-side for unentitled members-only readers", async () => {
@@ -727,7 +775,7 @@ describe("Publishing module, multi-tenant isolation, editorial lifecycle & paywa
       body: JSON.stringify({ name: "Reader Press", slug: "reader-press" })
     });
     const { organization: org } = (await orgRes.json()) as {
-      organization: { id: string };
+      organization: { id: string; slug: string };
     };
 
     const pubRes = await app.request("/api/v1/publications", {
@@ -900,9 +948,40 @@ describe("Publishing module, multi-tenant isolation, editorial lifecycle & paywa
       }
     );
 
+    // Verify public organization page lists publication
+    const publicOrgRes = await app.request(
+      `/api/v1/public/organizations/${org.slug}`,
+      { method: "GET" }
+    );
+    expect(publicOrgRes.status).toBe(200);
+    const orgFeedBody = (await publicOrgRes.json()) as {
+      organization: { slug: string };
+      publications: Array<{ slug: string }>;
+    };
+    expect(orgFeedBody.organization.slug).toBe(org.slug);
+    expect(orgFeedBody.publications.map((p) => p.slug)).toContain(pub.slug);
+
+    // Cross-organization slug mismatch returns 404
+    expect(
+      (
+        await app.request(
+          `/api/v1/public/organizations/wrong-org/publications/${pub.slug}`,
+          { method: "GET" }
+        )
+      ).status
+    ).toBe(404);
+    expect(
+      (
+        await app.request(
+          `/api/v1/public/organizations/wrong-org/publications/${pub.slug}/articles/open-post`,
+          { method: "GET" }
+        )
+      ).status
+    ).toBe(404);
+
     // Verify public publication feed excludes drafts
     const publicFeedRes = await app.request(
-      `/api/v1/public/publications/${pub.slug}`,
+      `/api/v1/public/organizations/${org.slug}/publications/${pub.slug}`,
       { method: "GET" }
     );
     expect(publicFeedRes.status).toBe(200);
@@ -919,7 +998,7 @@ describe("Publishing module, multi-tenant isolation, editorial lifecycle & paywa
     expect(
       (
         await app.request(
-          `/api/v1/public/publications/${pub.slug}/articles/secret-draft`,
+          `/api/v1/public/organizations/${org.slug}/publications/${pub.slug}/articles/secret-draft`,
           { method: "GET" }
         )
       ).status
@@ -927,7 +1006,7 @@ describe("Publishing module, multi-tenant isolation, editorial lifecycle & paywa
 
     // Public article returns full HTML anonymously
     const openRes = await app.request(
-      `/api/v1/public/publications/${pub.slug}/articles/open-post`,
+      `/api/v1/public/organizations/${org.slug}/publications/${pub.slug}/articles/open-post`,
       { method: "GET" }
     );
     expect(openRes.status).toBe(200);
@@ -940,7 +1019,7 @@ describe("Publishing module, multi-tenant isolation, editorial lifecycle & paywa
 
     // Unentitled reader accessing members-only article WITH boundary: teaser only
     const unentitledBoundaryRes = await app.request(
-      `/api/v1/public/publications/${pub.slug}/articles/members-investigation`,
+      `/api/v1/public/organizations/${org.slug}/publications/${pub.slug}/articles/members-investigation`,
       {
         method: "GET",
         headers: { Cookie: `fedistack_session=${reader.sessionToken}` }
@@ -962,7 +1041,7 @@ describe("Publishing module, multi-tenant isolation, editorial lifecycle & paywa
 
     // Unentitled anonymous accessing members-only article WITHOUT boundary: empty HTML
     const unentitledNoBoundaryRes = await app.request(
-      `/api/v1/public/publications/${pub.slug}/articles/fully-gated-note`,
+      `/api/v1/public/organizations/${org.slug}/publications/${pub.slug}/articles/fully-gated-note`,
       { method: "GET" }
     );
     expect(unentitledNoBoundaryRes.status).toBe(200);
@@ -980,7 +1059,7 @@ describe("Publishing module, multi-tenant isolation, editorial lifecycle & paywa
     // Entitled reader receives full HTML
     entitledPairs.add(`${reader.userId}:${pub.id}`);
     const entitledRes = await app.request(
-      `/api/v1/public/publications/${pub.slug}/articles/members-investigation`,
+      `/api/v1/public/organizations/${org.slug}/publications/${pub.slug}/articles/members-investigation`,
       {
         method: "GET",
         headers: { Cookie: `fedistack_session=${reader.sessionToken}` }
@@ -1011,7 +1090,7 @@ describe("Publishing module, multi-tenant isolation, editorial lifecycle & paywa
     expect(
       (
         await app.request(
-          `/api/v1/public/publications/${pub.slug}/articles/open-post`,
+          `/api/v1/public/organizations/${org.slug}/publications/${pub.slug}/articles/open-post`,
           { method: "GET" }
         )
       ).status

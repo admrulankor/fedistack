@@ -701,18 +701,30 @@ export function createApiApp(deps: ApiAppDependencies): Hono {
       }
     );
 
-    app.get("/api/v1/public/publications/:publicationSlug", async (c) => {
-      const detail = await publishing.getPublicPublicationBySlug(
-        c.req.param("publicationSlug")
+    app.get("/api/v1/public/organizations/:organizationSlug", async (c) => {
+      const detail = await publishing.getPublicOrganizationBySlug(
+        c.req.param("organizationSlug")
       );
       return c.json(detail);
     });
 
     app.get(
-      "/api/v1/public/publications/:publicationSlug/articles/:articleSlug",
+      "/api/v1/public/organizations/:organizationSlug/publications/:publicationSlug",
+      async (c) => {
+        const detail = await publishing.getPublicPublicationBySlug(
+          c.req.param("organizationSlug"),
+          c.req.param("publicationSlug")
+        );
+        return c.json(detail);
+      }
+    );
+
+    app.get(
+      "/api/v1/public/organizations/:organizationSlug/publications/:publicationSlug/articles/:articleSlug",
       async (c) => {
         const viewerUserId = await tryResolveViewerUserId(c);
         const detail = await publishing.getPublicArticleBySlug(
+          c.req.param("organizationSlug"),
           c.req.param("publicationSlug"),
           c.req.param("articleSlug"),
           viewerUserId
@@ -903,9 +915,10 @@ export function createApiApp(deps: ApiAppDependencies): Hono {
     });
 
     app.get(
-      "/api/v1/public/publications/:publicationSlug/tiers",
+      "/api/v1/public/organizations/:organizationSlug/publications/:publicationSlug/tiers",
       async (c) => {
         const tiers = await membership.listPublicPublicationTiers(
+          c.req.param("organizationSlug"),
           c.req.param("publicationSlug")
         );
         return c.json({ tiers });
@@ -913,10 +926,11 @@ export function createApiApp(deps: ApiAppDependencies): Hono {
     );
 
     app.get(
-      "/api/v1/public/publications/:publicationSlug/membership",
+      "/api/v1/public/organizations/:organizationSlug/publications/:publicationSlug/membership",
       async (c) => {
         const viewerUserId = await tryResolveViewerUserId(c);
         const status = await membership.getReaderMembershipForPublication(
+          c.req.param("organizationSlug"),
           c.req.param("publicationSlug"),
           viewerUserId
         );
@@ -925,12 +939,13 @@ export function createApiApp(deps: ApiAppDependencies): Hono {
     );
 
     app.post(
-      "/api/v1/public/publications/:publicationSlug/membership/join",
+      "/api/v1/public/organizations/:organizationSlug/publications/:publicationSlug/membership/join",
       async (c) => {
         const ipAddress = getClientIp(c.req.raw.headers);
         const sessionCtx = await authenticateRequest(c, true);
         const status = await membership.joinPublicationFree(
           sessionCtx.user,
+          c.req.param("organizationSlug"),
           c.req.param("publicationSlug"),
           ipAddress
         );
@@ -939,12 +954,13 @@ export function createApiApp(deps: ApiAppDependencies): Hono {
     );
 
     app.post(
-      "/api/v1/public/publications/:publicationSlug/membership/cancel",
+      "/api/v1/public/organizations/:organizationSlug/publications/:publicationSlug/membership/cancel",
       async (c) => {
         const ipAddress = getClientIp(c.req.raw.headers);
         const sessionCtx = await authenticateRequest(c, true);
         const status = await membership.cancelReaderMembership(
           sessionCtx.user,
+          c.req.param("organizationSlug"),
           c.req.param("publicationSlug"),
           ipAddress
         );
