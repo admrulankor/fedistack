@@ -34,6 +34,7 @@ import {
   type ArticleInlineNode,
   countDocumentWords
 } from "@/lib/article-document";
+import { articlePath } from "@/lib/routes";
 
 const ArticleEditor = dynamic(
   () => import("@/components/article-editor").then((mod) => mod.ArticleEditor),
@@ -573,7 +574,7 @@ export default function EditorialArticlePage() {
 
             {article.status === "published" ? (
               <Link
-                href={`/p/${pubDetail.publication.slug}/${article.slug}`}
+                href={articlePath(pubDetail.publication.slug, article.slug)}
                 className={buttonClasses({
                   variant: "secondary",
                   size: "sm",
@@ -654,7 +655,10 @@ export default function EditorialArticlePage() {
                 disabled={!canEdit}
                 value={slug}
                 onChange={(e) => setSlug(e.target.value)}
-                helperText={`/p/${pubDetail.publication.slug}/${slug || "..."}`}
+                helperText={articlePath(
+                  pubDetail.publication.slug,
+                  slug || "..."
+                )}
               />
 
               <Select
@@ -834,7 +838,7 @@ export default function EditorialArticlePage() {
                   {visibility === "members_only" ? "Members only" : "Public"}
                 </button>
                 <span className="text-slate-400">
-                  &middot; /p/{pubDetail.publication.slug}/{slug || "..."}
+                  &middot; {articlePath(pubDetail.publication.slug, slug || "...")}
                 </span>
               </div>
             </div>

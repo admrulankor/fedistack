@@ -17,6 +17,7 @@ import {
   type ReaderMembershipStatusView,
   type SessionPayload
 } from "@/lib/api-client";
+import { articlePath, publicationPath } from "@/lib/routes";
 
 export default function PublicPublicationPage() {
   const params = useParams<{ publicationSlug: string }>();
@@ -130,7 +131,7 @@ export default function PublicPublicationPage() {
             Publication not found
           </h1>
           <p className="text-sm text-slate-600">
-            No publication exists at <code>/p/{publicationSlug}</code>.
+            No publication exists at <code>{publicationPath(publicationSlug)}</code>.
           </p>
           <Link
             href="/"
@@ -305,7 +306,7 @@ export default function PublicPublicationPage() {
 
               <h2 className="text-xl font-bold text-slate-900">
                 <Link
-                  href={`/p/${data.publication.slug}/${article.slug}`}
+                  href={articlePath(data.publication.slug, article.slug)}
                   className="hover:underline"
                 >
                   {article.title}

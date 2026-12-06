@@ -13,14 +13,14 @@ describe("apps/web TipTap article document utilities", () => {
       expect(normalizeEditorHref("https://fedistack.org/docs")).toBe(
         "https://fedistack.org/docs"
       );
-      expect(normalizeEditorHref("http://localhost:3000/p/pub")).toBe(
-        "http://localhost:3000/p/pub"
+      expect(normalizeEditorHref("http://localhost:3000/pub/p/article")).toBe(
+        "http://localhost:3000/pub/p/article"
       );
       expect(normalizeEditorHref("mailto:editor@fedistack.org")).toBe(
         "mailto:editor@fedistack.org"
       );
-      expect(normalizeEditorHref("/p/morning-dispatch")).toBe(
-        "/p/morning-dispatch"
+      expect(normalizeEditorHref("/morning-dispatch/p/hello-world")).toBe(
+        "/morning-dispatch/p/hello-world"
       );
       expect(normalizeEditorHref("#section-2")).toBe("#section-2");
       expect(normalizeEditorHref("fedistack.org/about")).toBe(

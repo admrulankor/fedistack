@@ -497,7 +497,7 @@ export function ArticleEditor({
                       editor?.chain().focus().run();
                     }
                   }}
-                  placeholder="https://example.com or /p/publication"
+                  placeholder="https://example.com or /publication-slug/p/article-slug"
                   aria-label="Link URL"
                   className="min-w-[240px] flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-hidden"
                 />

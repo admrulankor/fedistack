@@ -28,8 +28,8 @@ fedistack/
   - `/dashboard/publications/[publicationId]` — Manage publication settings, team roles, membership tiers, reader roster, complimentary grants, and articles
   - `/dashboard/publications/[publicationId]/articles/[articleId]` — Structured article authoring, preview, and publish/unpublish lifecycle
 - **Public Reader Routes:**
-  - `/p/[publicationSlug]` — Public publication homepage, published article feed, and free reader membership join/cancel controls
-  - `/p/[publicationSlug]/[articleSlug]` — Public article reader with server-side paywall enforcement and entitlement unlocking
+  - `/[publicationSlug]` — Public publication homepage, published article feed, and free reader membership join/cancel controls
+  - `/[publicationSlug]/p/[articleSlug]` — Public article reader with server-side paywall enforcement and entitlement unlocking
 
 ## Quickstart
 

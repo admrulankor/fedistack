@@ -14,6 +14,7 @@ import {
   type ReaderMembershipStatusView,
   type SessionPayload
 } from "@/lib/api-client";
+import { publicationPath } from "@/lib/routes";
 
 export default function PublicArticlePage() {
   const params = useParams<{ publicationSlug: string; articleSlug: string }>();
@@ -106,7 +107,7 @@ export default function PublicArticlePage() {
             This post may have been unpublished or does not exist.
           </p>
           <Link
-            href={`/p/${publicationSlug}`}
+            href={publicationPath(publicationSlug)}
             className="inline-flex items-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-900 hover:bg-slate-50"
           >
             Back to publication
@@ -136,7 +137,7 @@ export default function PublicArticlePage() {
     <main className="mx-auto max-w-3xl space-y-8 px-6 py-12">
       <nav className="flex items-center justify-between text-sm text-slate-600">
         <Link
-          href={`/p/${publication.slug}`}
+          href={publicationPath(publication.slug)}
           className="font-semibold text-slate-900 hover:underline"
         >
           &larr; {publication.name}
@@ -210,7 +211,7 @@ export default function PublicArticlePage() {
                     Sign in with Magic Link
                   </Link>
                   <Link
-                    href={`/p/${publication.slug}`}
+                    href={publicationPath(publication.slug)}
                     className="inline-flex items-center rounded-md border border-amber-300 bg-white px-4 py-2.5 text-sm font-medium text-amber-950 hover:bg-amber-100"
                   >
                     Browse public posts
@@ -233,7 +234,7 @@ export default function PublicArticlePage() {
                     {isJoining ? "Joining..." : "Join for free"}
                   </Button>
                   <Link
-                    href={`/p/${publication.slug}`}
+                    href={publicationPath(publication.slug)}
                     className="inline-flex items-center rounded-md border border-amber-300 bg-white px-4 py-2.5 text-sm font-medium text-amber-950 hover:bg-amber-100"
                   >
                     Browse public posts
@@ -250,7 +251,7 @@ export default function PublicArticlePage() {
                 </p>
                 <div className="flex flex-wrap items-center gap-3 pt-1">
                   <Link
-                    href={`/p/${publication.slug}`}
+                    href={publicationPath(publication.slug)}
                     className="inline-flex items-center rounded-md border border-amber-300 bg-white px-4 py-2.5 text-sm font-medium text-amber-950 hover:bg-amber-100"
                   >
                     Browse public posts

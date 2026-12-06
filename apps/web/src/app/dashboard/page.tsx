@@ -32,6 +32,7 @@ import {
   updateOrganizationApi,
   upsertOrganizationMemberApi
 } from "@/lib/api-client";
+import { publicationPath } from "@/lib/routes";
 
 function suggestSlug(value: string): string {
   return value
@@ -502,7 +503,7 @@ export default function DashboardPage() {
                   setPubSlugEdited(true);
                   setPubSlug(e.target.value);
                 }}
-                helperText="Public URL path: /p/<slug>"
+                helperText="Public URL path: /<slug>"
               />
               <Input
                 label="Description"
@@ -547,7 +548,7 @@ export default function DashboardPage() {
                   </div>
                   <p className="text-xs text-slate-500">
                     Organization: {pub.organizationName} &middot; Slug:{" "}
-                    <code>/p/{pub.slug}</code>
+                    <code>{publicationPath(pub.slug)}</code>
                   </p>
                   {pub.description ? (
                     <p className="text-sm text-slate-600">{pub.description}</p>
@@ -556,7 +557,7 @@ export default function DashboardPage() {
 
                 <div className="flex items-center gap-2">
                   <Link
-                    href={`/p/${pub.slug}`}
+                    href={publicationPath(pub.slug)}
                     className={buttonClasses({
                       variant: "secondary",
                       size: "sm"
@@ -599,7 +600,7 @@ export default function DashboardPage() {
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
-                      href={`/p/${item.publicationSlug}`}
+                      href={publicationPath(item.publicationSlug)}
                       className="font-semibold text-slate-900 hover:underline"
                     >
                       {item.publicationName}
@@ -631,7 +632,7 @@ export default function DashboardPage() {
 
                 <div className="flex items-center gap-2">
                   <Link
-                    href={`/p/${item.publicationSlug}`}
+                    href={publicationPath(item.publicationSlug)}
                     className={buttonClasses({
                       variant: "secondary",
                       size: "sm"
